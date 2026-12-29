@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#0d0c12"/>
+  <rect x="4" y="4" width="56" height="56" rx="11" fill="none" stroke="#d4af37" stroke-width="2" stroke-opacity="0.7"/>
+  <rect x="10" y="10" width="44" height="44" rx="8" fill="#781c16" fill-opacity="0.55" stroke="#cc4438" stroke-width="1.5"/>
+  <text x="32" y="34" text-anchor="middle" dominant-baseline="central" fill="#f8e6b0" font-size="30" font-weight="700" font-family="Songti SC, Noto Serif SC, serif">玄</text>
+</svg>

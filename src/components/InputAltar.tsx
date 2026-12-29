@@ -1,0 +1,466 @@
+import React from 'react';
+import { Calendar, Compass, MapPin, Sparkles, Star, User } from 'lucide-react';
+import { CITIES } from '../data/cities';
+import { ZODIAC_SIGNS } from '../data/zodiacSigns';
+import type { OracleInput, OracleMode } from '../types/oracle';
+
+interface Props {
+  input: OracleInput;
+  onChange: (next: OracleInput) => void;
+  onSubmit: (overrideInput?: OracleInput) => void;
+}
+
+const PRESETS: Array<{ label: string; desc: string; patch: Partial<OracleInput> }> = [
+  {
+    label: '例盘一 · 1996 丙子男（东西合参）',
+    desc: '北京 · 公历 1996-08-18 14:30',
+    patch: {
+      name: '青冥居士',
+      mode: 'combined',
+      calendarType: 'solar',
+      year: 1996,
+      month: 8,
+      day: 18,
+      hour: 14,
+      minute: 30,
+      isLeapMonth: false,
+      gender: 'male',
+      cityName: '北京',
+      longitude: 116.4074,
+      latitude: 39.9042,
+      timezoneOffsetHours: 8,
+      useTrueSolarTime: true,
+      knowExactBirthTime: true,
+      quickZodiacId: undefined,
+    },
+  },
+  {
+    label: '例盘二 · 1999 己卯女（八字 + 星盘）',
+    desc: '上海 · 公历 1999-11-08 21:15',
+    patch: {
+      name: '清晏',
+      mode: 'combined',
+      calendarType: 'solar',
+      year: 1999,
+      month: 11,
+      day: 8,
+      hour: 21,
+      minute: 15,
+      isLeapMonth: false,
+      gender: 'female',
+      cityName: '上海',
+      longitude: 121.4737,
+      latitude: 31.2304,
+      timezoneOffsetHours: 8,
+      useTrueSolarTime: true,
+      knowExactBirthTime: true,
+      quickZodiacId: undefined,
+    },
+  },
+  {
+    label: '例盘三 · 天蝎座近期天象速测',
+    desc: '免填生辰 · 直接看天象运势',
+    patch: {
+      name: '天蝎缘主',
+      mode: 'astrology',
+      quickZodiacId: 'scorpio',
+    },
+  },
+];
+
+const HOURS = Array.from({ length: 24 }, (_, i) => {
+  const branches = ['子', '丑', '丑', '寅', '寅', '卯', '卯', '辰', '辰', '巳', '巳', '午', '午', '未', '未', '申', '申', '酉', '酉', '戌', '戌', '亥', '亥', '子'];
+  const tag = i === 0 ? '早子时' : i === 23 ? '晚子时' : `${branches[i]}时`;
+  return { value: i, label: `${String(i).padStart(2, '0')}:00（${tag}）` };
+});
+
+export const InputAltar: React.FC<Props> = ({ input, onChange, onSubmit }) => {
+  const isQuickZodiac = input.mode === 'astrology' && Boolean(input.quickZodiacId);
+
+  const handleModeChange = (mode: OracleMode) => {
+    if (mode === 'astrology') {
+      onChange({
+        ...input,
+        mode,
+        quickZodiacId: input.quickZodiacId ?? 'scorpio',
+      });
+    } else {
+      onChange({
+        ...input,
+        mode,
+        quickZodiacId: undefined,
+      });
+    }
+  };
+
+  const handleCitySelect = (cityName: string) => {
+    const city = CITIES.find((c) => c.name === cityName);
+    if (!city) return;
+    onChange({
+      ...input,
+      cityName: city.name,
+      longitude: city.longitude,
+      latitude: city.latitude,
+      timezoneOffsetHours: city.timezoneOffsetHours,
+    });
+  };
+
+  return (
+    <section className="relative max-w-4xl mx-auto px-4 pt-6 pb-16">
+      {/* Hero Title */}
+      <div className="text-center space-y-4 mb-9">
+        <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full border border-[#d4af37]/30 bg-[#d4af37]/10 text-xs text-[#f2d98d]">
+          <Sparkles className="w-3.5 h-3.5" />
+          <span>真太阳时精准排盘 · 紫微参断 · 实时天文星历 · 人生 K 线</span>
+        </div>
+        <h1 className="text-3xl sm:text-5xl font-seal font-bold tracking-wide gold-text-gradient leading-tight">
+          玄机阁 · 命理与星盘全书
+        </h1>
+        <p className="max-w-2xl mx-auto text-sm sm:text-base text-[#b8ae99] leading-relaxed">
+          输入生辰八字或选择星座，一键生成包含<span className="text-[#efe6d5]">今日/本周/本月/流年运势</span>、
+          <span className="text-[#efe6d5]">85 年人生 K 线</span>与<span className="text-[#efe6d5]">性格、事业、财富、感情、婚姻、家庭、风水</span>全景批注。
+        </p>
+      </div>
+
+      {/* Main Card */}
+      <div className="gold-border-card-strong rounded-2xl p-5 sm:p-8 space-y-6">
+        {/* Mode Switcher */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          {(
+            [
+              { id: 'combined', title: '东西合参（推荐）', desc: '八字 + 紫微 + 本命星盘三盘同断' },
+              { id: 'bazi', title: '东方八字命理', desc: '四柱十神 · 真太阳时 · 大运 K 线' },
+              { id: 'astrology', title: '西方星座星盘', desc: '一键选星座快测 / 生辰三巨头深排' },
+            ] as const
+          ).map((item) => {
+            const active = input.mode === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleModeChange(item.id)}
+                className={`text-left rounded-xl p-3.5 border transition-all cursor-pointer ${
+                  active
+                    ? 'border-[#d4af37] bg-[#d4af37]/14 shadow-[0_0_24px_-8px_rgba(212,175,55,0.4)]'
+                    : 'border-[#d4af37]/20 bg-white/[0.02] hover:border-[#d4af37]/45'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className={`font-seal font-semibold text-sm ${active ? 'text-[#f8e6b0]' : 'text-[#ddd3c0]'}`}>
+                    {item.title}
+                  </span>
+                  {active && <span className="w-2 h-2 rounded-full bg-[#d4af37]" />}
+                </div>
+                <p className="text-xs text-[#9c927d] mt-1">{item.desc}</p>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Astrology Sub-toggle: Quick Zodiac vs Full Birth Ephemeris */}
+        {input.mode === 'astrology' && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#d4af37]/20 bg-black/30 px-4 py-3">
+            <div className="text-xs text-[#cfc5b2]">
+              {isQuickZodiac
+                ? '当前为【星座速测通道】：直接点击下方星座即可看近期天象与全维解析。'
+                : '当前为【精密本命星盘】：将依据出生日期、时刻与经纬度实算太阳、月亮与上升星座。'}
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                onChange({
+                  ...input,
+                  quickZodiacId: isQuickZodiac ? undefined : 'scorpio',
+                })
+              }
+              className="text-xs px-3 py-1.5 rounded-lg border border-[#d4af37]/40 bg-[#d4af37]/12 text-[#f2d98d] hover:bg-[#d4af37]/22 transition cursor-pointer"
+            >
+              {isQuickZodiac ? '改用生辰精准计算月亮/上升' : '切换为直接选星座速测'}
+            </button>
+          </div>
+        )}
+
+        {/* Quick Zodiac Selector */}
+        {isQuickZodiac ? (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+              {ZODIAC_SIGNS.map((sign) => {
+                const selected = input.quickZodiacId === sign.id;
+                return (
+                  <button
+                    key={sign.id}
+                    type="button"
+                    onClick={() => onChange({ ...input, quickZodiacId: sign.id })}
+                    className={`rounded-xl p-3 border text-left transition-all cursor-pointer ${
+                      selected
+                        ? 'border-[#d4af37] bg-[#d4af37]/16 shadow-[0_0_20px_-6px_rgba(212,175,55,0.45)]'
+                        : 'border-[#d4af37]/18 bg-white/[0.02] hover:border-[#d4af37]/45'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xl text-[#f2d98d]">{sign.symbol}</span>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/5 text-[#a99e8a]">
+                        {sign.element}象
+                      </span>
+                    </div>
+                    <div className="font-seal font-semibold text-sm text-[#efe6d5] mt-1">{sign.name}</div>
+                    <div className="text-[11px] text-[#8d8371]">{sign.dateRange}</div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          /* Birth Data Form */
+          <div className="space-y-5">
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
+              {/* Name */}
+              <div className="sm:col-span-5 space-y-1.5">
+                <label className="text-xs text-[#b5aa95] flex items-center gap-1.5">
+                  <User className="w-3.5 h-3.5 text-[#d4af37]" /> 缘主称呼（选填）
+                </label>
+                <input
+                  type="text"
+                  value={input.name}
+                  onChange={(e) => onChange({ ...input, name: e.target.value })}
+                  placeholder="例如：玄机缘主 / 自己名字"
+                  className="w-full rounded-xl bg-black/45 border border-[#d4af37]/25 px-3.5 py-2.5 text-sm text-[#efe6d5] placeholder:text-[#6e6657] focus:outline-none focus:border-[#d4af37]"
+                />
+              </div>
+
+              {/* Gender */}
+              <div className="sm:col-span-4 space-y-1.5">
+                <label className="text-xs text-[#b5aa95] block">命造性别（定大运顺逆）</label>
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      { id: 'male', label: '乾造 · 男' },
+                      { id: 'female', label: '坤造 · 女' },
+                    ] as const
+                  ).map((g) => (
+                    <button
+                      key={g.id}
+                      type="button"
+                      onClick={() => onChange({ ...input, gender: g.id })}
+                      className={`py-2.5 rounded-xl border text-sm transition cursor-pointer ${
+                        input.gender === g.id
+                          ? 'border-[#d4af37] bg-[#d4af37]/18 text-[#f8e6b0] font-medium'
+                          : 'border-[#d4af37]/20 bg-black/35 text-[#9c927d] hover:text-[#efe6d5]'
+                      }`}
+                    >
+                      {g.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Calendar Type */}
+              <div className="sm:col-span-3 space-y-1.5">
+                <label className="text-xs text-[#b5aa95] flex items-center gap-1.5">
+                  <Calendar className="w-3.5 h-3.5 text-[#d4af37]" /> 历法类型
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      { id: 'solar', label: '公历' },
+                      { id: 'lunar', label: '农历' },
+                    ] as const
+                  ).map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => onChange({ ...input, calendarType: c.id })}
+                      className={`py-2.5 rounded-xl border text-sm transition cursor-pointer ${
+                        input.calendarType === c.id
+                          ? 'border-[#d4af37] bg-[#d4af37]/18 text-[#f8e6b0] font-medium'
+                          : 'border-[#d4af37]/20 bg-black/35 text-[#9c927d] hover:text-[#efe6d5]'
+                      }`}
+                    >
+                      {c.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Date & Time Row */}
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+              <div className="space-y-1.5">
+                <label className="text-xs text-[#b5aa95] block">出生年份</label>
+                <input
+                  type="number"
+                  min={1920}
+                  max={2035}
+                  value={input.year}
+                  onChange={(e) => onChange({ ...input, year: Math.max(1920, Math.min(2035, Number(e.target.value) || 1995)) })}
+                  className="w-full rounded-xl bg-black/45 border border-[#d4af37]/25 px-3 py-2.5 text-sm text-[#efe6d5] tabular-nums focus:outline-none focus:border-[#d4af37]"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs text-[#b5aa95] block">月份</label>
+                <select
+                  value={input.month}
+                  onChange={(e) => onChange({ ...input, month: Number(e.target.value) })}
+                  className="w-full rounded-xl bg-black/60 border border-[#d4af37]/25 px-3 py-2.5 text-sm text-[#efe6d5] focus:outline-none focus:border-[#d4af37]"
+                >
+                  {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+                    <option key={m} value={m} className="bg-[#111118]">
+                      {m} 月
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs text-[#b5aa95] block">日期</label>
+                <select
+                  value={input.day}
+                  onChange={(e) => onChange({ ...input, day: Number(e.target.value) })}
+                  className="w-full rounded-xl bg-black/60 border border-[#d4af37]/25 px-3 py-2.5 text-sm text-[#efe6d5] focus:outline-none focus:border-[#d4af37]"
+                >
+                  {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
+                    <option key={d} value={d} className="bg-[#111118]">
+                      {d} 日
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs text-[#b5aa95] block">出生时辰</label>
+                <select
+                  value={input.hour}
+                  disabled={!input.knowExactBirthTime}
+                  onChange={(e) => onChange({ ...input, hour: Number(e.target.value) })}
+                  className="w-full rounded-xl bg-black/60 border border-[#d4af37]/25 px-3 py-2.5 text-sm text-[#efe6d5] disabled:opacity-45 focus:outline-none focus:border-[#d4af37]"
+                >
+                  {HOURS.map((h) => (
+                    <option key={h.value} value={h.value} className="bg-[#111118]">
+                      {h.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5 col-span-2 sm:col-span-1">
+                <label className="text-xs text-[#b5aa95] block">分钟</label>
+                <select
+                  value={input.minute}
+                  disabled={!input.knowExactBirthTime}
+                  onChange={(e) => onChange({ ...input, minute: Number(e.target.value) })}
+                  className="w-full rounded-xl bg-black/60 border border-[#d4af37]/25 px-3 py-2.5 text-sm text-[#efe6d5] disabled:opacity-45 focus:outline-none focus:border-[#d4af37]"
+                >
+                  {[0, 10, 15, 20, 30, 40, 45, 50].map((min) => (
+                    <option key={min} value={min} className="bg-[#111118]">
+                      {String(min).padStart(2, '0')} 分
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* City & True Solar Time Row */}
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-end">
+              <div className="sm:col-span-5 space-y-1.5">
+                <label className="text-xs text-[#b5aa95] flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-[#d4af37]" /> 出生城市（真太阳时 & 上升星座）
+                </label>
+                <select
+                  value={input.cityName}
+                  onChange={(e) => handleCitySelect(e.target.value)}
+                  className="w-full rounded-xl bg-black/60 border border-[#d4af37]/25 px-3.5 py-2.5 text-sm text-[#efe6d5] focus:outline-none focus:border-[#d4af37]"
+                >
+                  {CITIES.map((city) => (
+                    <option key={city.name} value={city.name} className="bg-[#111118]">
+                      {city.name}（{city.province} · {city.longitude.toFixed(1)}°E）
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="sm:col-span-7 flex flex-wrap items-center gap-4 pb-1.5">
+                <label className="inline-flex items-center gap-2 text-xs text-[#d6cbb7] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={input.useTrueSolarTime}
+                    onChange={(e) => onChange({ ...input, useTrueSolarTime: e.target.checked })}
+                    className="accent-[#d4af37] rounded"
+                  />
+                  启用经度与均时差「真太阳时」校正
+                </label>
+
+                <label className="inline-flex items-center gap-2 text-xs text-[#d6cbb7] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={!input.knowExactBirthTime}
+                    onChange={(e) =>
+                      onChange({
+                        ...input,
+                        knowExactBirthTime: !e.target.checked,
+                        hour: e.target.checked ? 12 : input.hour,
+                        minute: e.target.checked ? 0 : input.minute,
+                      })
+                    }
+                    className="accent-[#d4af37] rounded"
+                  />
+                  不知具体时辰（按午时参考排盘）
+                </label>
+
+                {input.calendarType === 'lunar' && (
+                  <label className="inline-flex items-center gap-2 text-xs text-[#f2d98d] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(input.isLeapMonth)}
+                      onChange={(e) => onChange({ ...input, isLeapMonth: e.target.checked })}
+                      className="accent-[#d4af37] rounded"
+                    />
+                    闰月
+                  </label>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Submit CTA */}
+        <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-[#d4af37]/15">
+          <div className="text-xs text-[#9c927d] flex items-center gap-2">
+            <Compass className="w-4 h-4 text-[#d4af37]" />
+            <span>排盘核心完全在本地由开源历法与天文库实时算成，零幻觉且保护隐私</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => onSubmit()}
+            className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-gradient-to-r from-[#d4af37] via-[#e4c465] to-[#c4962c] text-[#110e08] font-seal font-bold text-base tracking-wider shadow-[0_10px_30px_-8px_rgba(212,175,55,0.55)] hover:brightness-110 active:scale-[0.99] transition cursor-pointer flex items-center justify-center gap-2"
+          >
+            <Star className="w-4 h-4 fill-current" />
+            <span>立起命盘 · 推演全书</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Presets */}
+      <div className="mt-6 space-y-2.5">
+        <div className="text-xs text-[#8d8371] text-center">想先一秒看效果？点下方示例命造直接体验：</div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          {PRESETS.map((preset) => (
+            <button
+              key={preset.label}
+              type="button"
+              onClick={() => {
+                const next = { ...input, ...preset.patch };
+                onChange(next);
+                onSubmit(next);
+              }}
+              className="text-left rounded-xl border border-[#d4af37]/18 bg-white/[0.02] hover:border-[#d4af37]/45 hover:bg-[#d4af37]/8 p-3 transition cursor-pointer"
+            >
+              <div className="text-xs font-medium text-[#f2d98d]">{preset.label}</div>
+              <div className="text-[11px] text-[#8d8371] mt-0.5">{preset.desc}</div>
+            </button>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+};
