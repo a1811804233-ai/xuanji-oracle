@@ -662,7 +662,7 @@ export const InputAltar: React.FC<Props> = ({
             </div>
 
             {/* Two-Column Dual Person Cards */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="rounded-xl border border-[#d4af37]/28 bg-black/30 p-4">
                 <PersonBirthFields
                   person={input}
