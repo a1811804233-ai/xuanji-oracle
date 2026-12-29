@@ -1,5 +1,6 @@
-import React from 'react';
-import { Calendar, Compass, MapPin, Sparkles, Star, User } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Calendar, Compass, MapPin, Minus, Plus, Sparkles, Star, User } from 'lucide-react';
+import { LunarMonth, LunarYear, SolarMonth } from 'tyme4ts';
 import { CITIES } from '../data/cities';
 import { ZODIAC_SIGNS } from '../data/zodiacSigns';
 import type { OracleInput, OracleMode } from '../types/oracle';
@@ -75,7 +76,63 @@ const HOURS = Array.from({ length: 24 }, (_, i) => {
 });
 
 export const InputAltar: React.FC<Props> = ({ input, onChange, onSubmit }) => {
+  const [editingYear, setEditingYear] = useState<string | null>(null);
   const isQuickZodiac = input.mode === 'astrology' && Boolean(input.quickZodiacId);
+
+  const getMaxDays = (
+    year: number,
+    month: number,
+    calendarType: OracleInput['calendarType'],
+    isLeapMonth?: boolean,
+  ): number => {
+    const safeYear = Math.max(1900, Math.min(2050, year));
+    const safeMonth = Math.max(1, Math.min(12, month));
+    try {
+      if (calendarType === 'lunar') {
+        let targetMonth = safeMonth;
+        if (isLeapMonth && LunarYear.fromYear(safeYear).getLeapMonth() === safeMonth) {
+          targetMonth = -safeMonth;
+        }
+        return LunarMonth.fromYm(safeYear, targetMonth).getDayCount();
+      }
+      return SolarMonth.fromYm(safeYear, safeMonth).getDayCount();
+    } catch {
+      return 30;
+    }
+  };
+
+  const maxDays = useMemo(
+    () => getMaxDays(input.year, input.month, input.calendarType, input.isLeapMonth),
+    [input.year, input.month, input.calendarType, input.isLeapMonth],
+  );
+
+  const commitYearValue = (rawStr: string): OracleInput => {
+    const parsed = Number(rawStr);
+    const nextYear =
+      rawStr.trim() !== '' && Number.isFinite(parsed)
+        ? Math.max(1900, Math.min(2050, Math.round(parsed)))
+        : input.year;
+    const nextMaxDay = getMaxDays(nextYear, input.month, input.calendarType, input.isLeapMonth);
+    const nextInput: OracleInput = {
+      ...input,
+      year: nextYear,
+      day: Math.min(input.day, nextMaxDay),
+    };
+    onChange(nextInput);
+    return nextInput;
+  };
+
+  const stepYear = (delta: number) => {
+    setEditingYear(null);
+    const baseYear = editingYear !== null && Number(editingYear) > 0 ? Number(editingYear) : input.year;
+    const nextYear = Math.max(1900, Math.min(2050, baseYear + delta));
+    const nextMaxDay = getMaxDays(nextYear, input.month, input.calendarType, input.isLeapMonth);
+    onChange({
+      ...input,
+      year: nextYear,
+      day: Math.min(input.day, nextMaxDay),
+    });
+  };
 
   const handleModeChange = (mode: OracleMode) => {
     if (mode === 'astrology') {
@@ -269,7 +326,14 @@ export const InputAltar: React.FC<Props> = ({ input, onChange, onSubmit }) => {
                     <button
                       key={c.id}
                       type="button"
-                      onClick={() => onChange({ ...input, calendarType: c.id })}
+                      onClick={() => {
+                        const nextMaxDay = getMaxDays(input.year, input.month, c.id, input.isLeapMonth);
+                        onChange({
+                          ...input,
+                          calendarType: c.id,
+                          day: Math.min(input.day, nextMaxDay),
+                        });
+                      }}
                       className={`py-2.5 rounded-xl border text-sm transition cursor-pointer ${
                         input.calendarType === c.id
                           ? 'border-[#d4af37] bg-[#d4af37]/18 text-[#f8e6b0] font-medium'
@@ -287,21 +351,81 @@ export const InputAltar: React.FC<Props> = ({ input, onChange, onSubmit }) => {
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
               <div className="space-y-1.5">
                 <label className="text-xs text-[#b5aa95] block">出生年份</label>
-                <input
-                  type="number"
-                  min={1920}
-                  max={2035}
-                  value={input.year}
-                  onChange={(e) => onChange({ ...input, year: Math.max(1920, Math.min(2035, Number(e.target.value) || 1995)) })}
-                  className="w-full rounded-xl bg-black/45 border border-[#d4af37]/25 px-3 py-2.5 text-sm text-[#efe6d5] tabular-nums focus:outline-none focus:border-[#d4af37]"
-                />
+                <div className="flex items-center rounded-xl bg-black/45 border border-[#d4af37]/25 focus-within:border-[#d4af37] overflow-hidden">
+                  <button
+                    type="button"
+                    aria-label="减少一年"
+                    onClick={() => stepYear(-1)}
+                    className="px-2.5 py-2.5 text-[#a99e8a] hover:text-[#f2d98d] hover:bg-white/[0.04] transition cursor-pointer shrink-0"
+                  >
+                    <Minus className="w-3.5 h-3.5" />
+                  </button>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={4}
+                    aria-label="出生年份"
+                    value={editingYear !== null ? editingYear : String(input.year)}
+                    onFocus={(e) => {
+                      setEditingYear(String(input.year));
+                      e.currentTarget.select();
+                    }}
+                    onChange={(e) => {
+                      const digits = e.target.value.replace(/\D/g, '').slice(0, 4);
+                      setEditingYear(digits);
+                      if (digits.length === 4) {
+                        const val = Number(digits);
+                        if (val >= 1900 && val <= 2050) {
+                          const nextMaxDay = getMaxDays(val, input.month, input.calendarType, input.isLeapMonth);
+                          onChange({
+                            ...input,
+                            year: val,
+                            day: Math.min(input.day, nextMaxDay),
+                          });
+                        }
+                      }
+                    }}
+                    onBlur={() => {
+                      if (editingYear !== null) {
+                        commitYearValue(editingYear);
+                        setEditingYear(null);
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        stepYear(1);
+                      } else if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        stepYear(-1);
+                      }
+                    }}
+                    className="w-full min-w-0 bg-transparent px-1 py-2.5 text-center text-sm text-[#efe6d5] tabular-nums focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    aria-label="增加一年"
+                    onClick={() => stepYear(1)}
+                    className="px-2.5 py-2.5 text-[#a99e8a] hover:text-[#f2d98d] hover:bg-white/[0.04] transition cursor-pointer shrink-0"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
 
               <div className="space-y-1.5">
                 <label className="text-xs text-[#b5aa95] block">月份</label>
                 <select
                   value={input.month}
-                  onChange={(e) => onChange({ ...input, month: Number(e.target.value) })}
+                  onChange={(e) => {
+                    const nextMonth = Number(e.target.value);
+                    const nextMaxDay = getMaxDays(input.year, nextMonth, input.calendarType, input.isLeapMonth);
+                    onChange({
+                      ...input,
+                      month: nextMonth,
+                      day: Math.min(input.day, nextMaxDay),
+                    });
+                  }}
                   className="w-full rounded-xl bg-black/60 border border-[#d4af37]/25 px-3 py-2.5 text-sm text-[#efe6d5] focus:outline-none focus:border-[#d4af37]"
                 >
                   {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
@@ -315,11 +439,11 @@ export const InputAltar: React.FC<Props> = ({ input, onChange, onSubmit }) => {
               <div className="space-y-1.5">
                 <label className="text-xs text-[#b5aa95] block">日期</label>
                 <select
-                  value={input.day}
+                  value={Math.min(input.day, maxDays)}
                   onChange={(e) => onChange({ ...input, day: Number(e.target.value) })}
                   className="w-full rounded-xl bg-black/60 border border-[#d4af37]/25 px-3 py-2.5 text-sm text-[#efe6d5] focus:outline-none focus:border-[#d4af37]"
                 >
-                  {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
+                  {Array.from({ length: maxDays }, (_, i) => i + 1).map((d) => (
                     <option key={d} value={d} className="bg-[#111118]">
                       {d} 日
                     </option>
@@ -431,7 +555,15 @@ export const InputAltar: React.FC<Props> = ({ input, onChange, onSubmit }) => {
           </div>
           <button
             type="button"
-            onClick={() => onSubmit()}
+            onClick={() => {
+              if (editingYear !== null) {
+                const updated = commitYearValue(editingYear);
+                setEditingYear(null);
+                onSubmit(updated);
+              } else {
+                onSubmit();
+              }
+            }}
             className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-gradient-to-r from-[#d4af37] via-[#e4c465] to-[#c4962c] text-[#110e08] font-seal font-bold text-base tracking-wider shadow-[0_10px_30px_-8px_rgba(212,175,55,0.55)] hover:brightness-110 active:scale-[0.99] transition cursor-pointer flex items-center justify-center gap-2"
           >
             <Star className="w-4 h-4 fill-current" />
@@ -449,6 +581,7 @@ export const InputAltar: React.FC<Props> = ({ input, onChange, onSubmit }) => {
               key={preset.label}
               type="button"
               onClick={() => {
+                setEditingYear(null);
                 const next = { ...input, ...preset.patch };
                 onChange(next);
                 onSubmit(next);

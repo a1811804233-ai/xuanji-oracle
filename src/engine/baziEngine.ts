@@ -3,10 +3,12 @@ import {
   Gender,
   HideHeavenStemType,
   LunarHour,
+  LunarMonth,
   LunarYear,
   SixtyCycle,
   SixtyCycleYear,
   SolarDay,
+  SolarMonth,
   SolarTime,
   YinYang,
 } from 'tyme4ts';
@@ -204,29 +206,36 @@ export function resolveSolarTime(input: OracleInput): {
   effectiveSolarTime: SolarTime;
   deltaMinutes: number;
 } {
+  const safeYear = Math.max(1900, Math.min(2050, Math.round(input.year || 1995)));
+  const safeMonth = Math.max(1, Math.min(12, Math.round(input.month || 1)));
+
   let clockSolarTime: SolarTime;
   if (input.calendarType === 'lunar') {
-    let targetMonth = input.month;
+    let targetMonth = safeMonth;
     if (input.isLeapMonth) {
-      const leapMonth = LunarYear.fromYear(input.year).getLeapMonth();
-      if (leapMonth === input.month) {
-        targetMonth = -input.month;
+      const leapMonth = LunarYear.fromYear(safeYear).getLeapMonth();
+      if (leapMonth === safeMonth) {
+        targetMonth = -safeMonth;
       }
     }
+    const maxLunarDay = LunarMonth.fromYm(safeYear, targetMonth).getDayCount();
+    const safeDay = Math.max(1, Math.min(maxLunarDay, Math.round(input.day || 1)));
     const lh = LunarHour.fromYmdHms(
-      input.year,
+      safeYear,
       targetMonth,
-      input.day,
+      safeDay,
       input.hour,
       input.minute,
       0,
     );
     clockSolarTime = lh.getSolarTime();
   } else {
+    const maxSolarDay = SolarMonth.fromYm(safeYear, safeMonth).getDayCount();
+    const safeDay = Math.max(1, Math.min(maxSolarDay, Math.round(input.day || 1)));
     clockSolarTime = SolarTime.fromYmdHms(
-      input.year,
-      input.month,
-      input.day,
+      safeYear,
+      safeMonth,
+      safeDay,
       input.hour,
       input.minute,
       0,
