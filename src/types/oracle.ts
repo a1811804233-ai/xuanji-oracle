@@ -1,4 +1,5 @@
-export type OracleMode = 'combined' | 'bazi' | 'astrology';
+export type OracleMode = 'combined' | 'bazi' | 'astrology' | 'synastry';
+export type SynastryRelationType = 'love' | 'business' | 'family';
 export type CalendarType = 'solar' | 'lunar';
 export type GenderType = 'male' | 'female';
 export type FiveElement = '木' | '火' | '土' | '金' | '水';
@@ -291,4 +292,81 @@ export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
   timestamp: string;
+}
+
+export interface DualTimelinePoint {
+  year: number;
+  ganZhi: string;
+  scoreA: number;
+  scoreB: number;
+  combinedTag: string;
+  note: string;
+}
+
+export interface SynastryDimensionSection {
+  id:
+    | 'overview'
+    | 'communication'
+    | 'emotion_attraction'
+    | 'career_wealth'
+    | 'fengshui_cohabit'
+    | 'timeline_future';
+  title: string;
+  subtitle: string;
+  badge: string;
+  evidenceTags: string[];
+  headline: string;
+  content: string;
+  actionableTips: string[];
+}
+
+export interface SynastryReport {
+  id: string;
+  createdAt: string;
+  source: 'local-engine' | 'ai-enhanced';
+  modelName?: string;
+  relationType: SynastryRelationType;
+  personA: OracleInput;
+  personB: OracleInput;
+  baziA: BaziChartData | null;
+  baziB: BaziChartData | null;
+  astroA: AstrologyChartData;
+  astroB: AstrologyChartData;
+  overallScore: number;
+  subScores: {
+    emotion: number;
+    communication: number;
+    careerWealth: number;
+    fengShuiSync: number;
+    longTerm: number;
+  };
+  sealTag: string;
+  headline: string;
+  baziHighlights: {
+    elementComplementNotes: string[];
+    stemInteractions: string[];
+    branchInteractions: string[];
+    nobleHelpNotes: string[];
+    bridgeElement: FiveElement;
+  };
+  astroHighlights: {
+    crossAspects: Array<{
+      label: string;
+      harmony: '和谐' | '张力' | '聚焦';
+      meaning: string;
+    }>;
+    elementSyncNote: string;
+  };
+  fengShuiHarmony: {
+    personADirection: string;
+    personBDirection: string;
+    bridgeElement: FiveElement;
+    sharedColor: string;
+    sharedDirection: string;
+    homeAdvice: string;
+    officeAdvice: string;
+  };
+  dualTimeline: DualTimelinePoint[];
+  dimensions: SynastryDimensionSection[];
+  rawPromptEvidence: string;
 }

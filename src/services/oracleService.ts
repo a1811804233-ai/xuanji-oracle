@@ -1,6 +1,7 @@
 import { HeavenStem, SixtyCycleYear, SolarDay } from 'tyme4ts';
 import { calculateAstrologyChart } from '../engine/astrologyEngine';
 import { calculateBaziChart } from '../engine/baziEngine';
+import { computeSynastryMetrics } from '../engine/synastryEngine';
 import type {
   AiSettings,
   AstrologyChartData,
@@ -11,6 +12,9 @@ import type {
   OracleFullReport,
   OracleInput,
   RecentPeriodFortune,
+  SynastryDimensionSection,
+  SynastryRelationType,
+  SynastryReport,
 } from '../types/oracle';
 
 const ELEMENT_COLOR_MAP: Record<FiveElement, string> = {
@@ -1093,4 +1097,334 @@ export async function testAiConnection(settings: AiSettings): Promise<string> {
   }
   const data = await response.json();
   return data?.choices?.[0]?.message?.content?.trim() || '连接成功';
+}
+
+/* -------------------------------------------------------------------------- */
+/*                       Synastry (双人合盘) Service Layer                      */
+/* -------------------------------------------------------------------------- */
+
+const RELATION_LABEL: Record<SynastryRelationType, string> = {
+  love: '恋爱 / 婚姻合盘',
+  business: '事业 / 创业搭档',
+  family: '家庭 / 亲友相处',
+};
+
+function buildSynastryEvidencePrompt(
+  metrics: ReturnType<typeof computeSynastryMetrics>,
+): string {
+  const { personA, personB, baziA, baziB, astroA, astroB, baziHighlights, astroHighlights, fengShuiHarmony, subScores, overallScore, dualTimeline } = metrics;
+  const nameA = personA.name || '甲方';
+  const nameB = personB.name || '乙方';
+  const lines: string[] = [];
+
+  lines.push(`【合盘关系场景】${RELATION_LABEL[metrics.relationType]} | 综合契合度：${overallScore}/100`);
+  lines.push(`- 维度基线：情感共鸣 ${subScores.emotion} | 沟通同频 ${subScores.communication} | 事业财运 ${subScores.careerWealth} | 风水协同 ${subScores.fengShuiSync} | 长久稳固 ${subScores.longTerm}`);
+
+  lines.push(`\n【甲方（${nameA}）硬证据】`);
+  if (baziA) {
+    lines.push(`- 四柱：${baziA.pillars.map((p) => `${p.label}${p.ganZhi}(${p.tenStar})`).join(' ')} | 日主：${baziA.dayMaster.stem}${baziA.dayMaster.element}(${baziA.dayMaster.strengthLevel}) | 喜用：${baziA.dayMaster.favorableElements.join('、')}`);
+  }
+  lines.push(`- 星盘：太阳${astroA.sunSign.name} | 月亮${astroA.moonSign.name}${astroA.risingSign ? ` | 上升${astroA.risingSign.name}` : ''}`);
+
+  lines.push(`\n【乙方（${nameB}）硬证据】`);
+  if (baziB) {
+    lines.push(`- 四柱：${baziB.pillars.map((p) => `${p.label}${p.ganZhi}(${p.tenStar})`).join(' ')} | 日主：${baziB.dayMaster.stem}${baziB.dayMaster.element}(${baziB.dayMaster.strengthLevel}) | 喜用：${baziB.dayMaster.favorableElements.join('、')}`);
+  }
+  lines.push(`- 星盘：太阳${astroB.sunSign.name} | 月亮${astroB.moonSign.name}${astroB.risingSign ? ` | 上升${astroB.risingSign.name}` : ''}`);
+
+  lines.push(`\n【双人八字对比硬证据】`);
+  lines.push(`- 五行互补：${baziHighlights.elementComplementNotes.join('；')}`);
+  lines.push(`- 天干合化：${baziHighlights.stemInteractions.join('；')}`);
+  lines.push(`- 地支合冲：${baziHighlights.branchInteractions.join('；')}`);
+  lines.push(`- 贵人互助：${baziHighlights.nobleHelpNotes.join('；')}`);
+  lines.push(`- 通关五行：${baziHighlights.bridgeElement}（共同幸运色：${fengShuiHarmony.sharedColor}，调和吉位：${fengShuiHarmony.sharedDirection}）`);
+
+  lines.push(`\n【双人星盘跨盘相位】`);
+  lines.push(`- ${astroHighlights.elementSyncNote}`);
+  if (astroHighlights.crossAspects.length > 0) {
+    lines.push(`- 关键相位：${astroHighlights.crossAspects.map((a) => a.label).join('、')}`);
+  }
+
+  lines.push(`\n【近五年双人流年共振】`);
+  lines.push(
+    dualTimeline
+      .slice(2, 7)
+      .map((t) => `${t.year}(${t.ganZhi}:${nameA}${t.scoreA}/${nameB}${t.scoreB}/${t.combinedTag})`)
+      .join(' → '),
+  );
+
+  return lines.join('\n');
+}
+
+export function generateLocalSynastryReport(
+  personA: OracleInput,
+  personB: OracleInput,
+  relationType: SynastryRelationType,
+): SynastryReport {
+  const metrics = computeSynastryMetrics(personA, personB, relationType);
+  const rawPromptEvidence = buildSynastryEvidencePrompt(metrics);
+
+  const nameA = personA.name || '甲方';
+  const nameB = personB.name || '乙方';
+  const { baziA, baziB, astroA, astroB, baziHighlights, astroHighlights, fengShuiHarmony, overallScore, subScores, dualTimeline } = metrics;
+
+  const sealTag =
+    overallScore >= 85
+      ? `天作互补 · ${baziHighlights.bridgeElement}气通关`
+      : overallScore >= 75
+        ? `刚柔相济 · 互扶成局`
+        : `差异互补 · 以${baziHighlights.bridgeElement}化合`;
+
+  const headline = `${nameA}（${baziA ? `${baziA.dayMaster.stem}${baziA.dayMaster.element} · ` : ''}${astroA.sunSign.name}）与${nameB}（${baziB ? `${baziB.dayMaster.stem}${baziB.dayMaster.element} · ` : ''}${astroB.sunSign.name}）在「${RELATION_LABEL[relationType]}」维度综合契合度为 ${overallScore} 分；属于“${
+    baziHighlights.elementComplementNotes[0]?.includes('补')
+      ? '先天气场互补、越相处越显助力'
+      : '各自独立鲜明、借助共同目标与空间调和能走得更远'
+  }”的组合。`;
+
+  const topYears = [...dualTimeline]
+    .filter((t) => t.year >= new Date().getFullYear())
+    .sort((x, y) => x.scoreA + x.scoreB - (y.scoreA + y.scoreB))
+    .reverse()
+    .slice(0, 3);
+
+  const dimensions: SynastryDimensionSection[] = [
+    {
+      id: 'overview',
+      title: '双人关系总断与气象基调',
+      subtitle: '五行互补 · 日主合冲 · 整体走势',
+      badge: `${overallScore}分 · ${sealTag.split('·')[0].trim()}`,
+      evidenceTags: [
+        baziA ? `${nameA} ${baziA.dayMaster.stem}${baziA.dayMaster.element}` : `${nameA} ${astroA.sunSign.name}`,
+        baziB ? `${nameB} ${baziB.dayMaster.stem}${baziB.dayMaster.element}` : `${nameB} ${astroB.sunSign.name}`,
+        `通关五行 ${baziHighlights.bridgeElement}`,
+      ],
+      headline: `${RELATION_LABEL[relationType]}核心定位：${baziHighlights.stemInteractions[0] ?? astroHighlights.elementSyncNote}`,
+      content: `${baziHighlights.elementComplementNotes.join('。')}。${baziHighlights.branchInteractions.join('；')}。综合来看，你们之间既有先天的吸引力，也有清晰的协作边界；${
+        relationType === 'love'
+          ? '感情中只要守住“小事不翻旧账、大事商量落盘”的节奏，长久稳定性颇高。'
+          : relationType === 'business'
+            ? '事业合作最怕权责模糊，只要前端把分工与分润写明，一人主外破局、一人守内风控，效率远超单打独斗。'
+            : '亲友家人相处讲究“一碗汤的温度”，保留各自习惯与生活边界反而更亲近。'
+      }`,
+      actionableTips: [
+        `关系保鲜锚点：多围绕共同喜欢的「${baziHighlights.bridgeElement}」属活动或环境建立仪式感。`,
+        `关键助力：${baziHighlights.nobleHelpNotes[0]}`,
+      ],
+    },
+    {
+      id: 'communication',
+      title: '性格碰撞与沟通频率',
+      subtitle: '水星同频 · 日干交互 · 避雷清单',
+      badge: `沟通指数 ${subScores.communication}`,
+      evidenceTags: [
+        `${astroA.sunSign.element}象 × ${astroB.sunSign.element}象`,
+        ...(astroHighlights.crossAspects.slice(0, 2).map((a) => a.label)),
+      ],
+      headline: astroHighlights.elementSyncNote,
+      content: `${
+        astroHighlights.crossAspects.length > 0
+          ? `从西方跨盘相位看：${astroHighlights.crossAspects.slice(0, 3).map((a) => a.meaning).join('；')}。`
+          : `从太阳四象看，${astroA.sunSign.name}偏重「${astroA.sunSign.keywords[0]}」，而${astroB.sunSign.name}重在「${astroB.sunSign.keywords[0]}」。`
+      } 在日常沟通中，最有效的方式是“先给情绪确认或核心结论，再展开细节讨论”，避免一方急着给方案、另一方其实只想先被听见。`,
+      actionableTips: [
+        `发生分歧时：先暂停 15 分钟冷却火气，再各自用“我需要的是……”替代指责句式。`,
+        `决策分工：直觉拍板交给气势更果决的一方，细节校验交给更细腻稳健的一方。`,
+      ],
+    },
+    {
+      id: 'emotion_attraction',
+      title: '情感牵引与日常相处模式',
+      subtitle: '夫妻/内宫合冲 · 金星火星 · 月亮安抚',
+      badge: `共鸣指数 ${subScores.emotion}`,
+      evidenceTags: [
+        ...(baziA ? [`${nameA}日支 ${baziA.pillars[2].earthBranch}`] : []),
+        ...(baziB ? [`${nameB}日支 ${baziB.pillars[2].earthBranch}`] : []),
+        `月亮 ${astroA.moonSign.name}×${astroB.moonSign.name}`,
+      ],
+      headline: `月亮${astroA.moonSign.name}遇上月亮${astroB.moonSign.name}，决定了你们关起门来相处舒不舒服`,
+      content: `${baziHighlights.branchInteractions[0] ?? ''}。在私密相处层面，${nameA}的月亮在「${astroA.moonSign.name}」（重${astroA.moonSign.keywords[0]}），${nameB}的月亮在「${astroB.moonSign.name}」（重${astroB.moonSign.keywords[0]}）。${
+        relationType === 'love'
+          ? '两人既能分享生活中的烟火气，也能在精神深处互相打气；遇到彼此情绪低潮时，静静陪伴往往比讲大道理更管用。'
+          : '日常共事或同住时，彼此都能敏锐察觉对方的状态起伏，只要避免把外部工作焦虑带进私人交流就非常顺畅。'
+      }`,
+      actionableTips: [
+        `情绪充电：每两周安排一次完全脱离琐事的散步、看展或美食聚会，重塑新鲜感。`,
+      ],
+    },
+    {
+      id: 'career_wealth',
+      title: '事业协同与双人聚财格局',
+      subtitle: '财官互补 · 贵人互旺 · 合作避坑',
+      badge: `财业指数 ${subScores.careerWealth}`,
+      evidenceTags: [
+        ...baziHighlights.nobleHelpNotes.slice(0, 1),
+        `合盘财业 ${subScores.careerWealth}分`,
+      ],
+      headline: `二人合局属于「${subScores.careerWealth >= 80 ? '彼此旺财、越合伙资源越厚' : '各有所长、先明确分工再求共赢'}」`,
+      content: `${baziHighlights.nobleHelpNotes.join('；')}。当两人共同面对商业决策、买房投资或家庭大额开支时，${
+        baziA && baziB
+          ? `${nameA}擅长借助「${baziA.dayMaster.favorableElements[0]}」领域打开局面，${nameB}则更适合在「${baziB.dayMaster.favorableElements[0]}」赛道或稳健收口环节护航。`
+          : '一攻一守的节奏比两人都同时冒险更安全。'
+      } 记住一条黄金铁律：凡涉及大额共同资产或合伙协议，账目透明、白纸黑字反而能保住感情与长久信任。`,
+      actionableTips: [
+        `共同聚财方式：建立“共同梦想基金 + 各自独立自由账户”，既有绑定感又不失体面自由。`,
+      ],
+    },
+    {
+      id: 'fengshui_cohabit',
+      title: '双人风水方位与空间调和方案',
+      subtitle: '通关五行 · 居家床位 · 工位协作',
+      badge: `通关「${fengShuiHarmony.bridgeElement}」`,
+      evidenceTags: [
+        `${nameA}吉位 ${fengShuiHarmony.personADirection}`,
+        `${nameB}吉位 ${fengShuiHarmony.personBDirection}`,
+        `共同吉位 ${fengShuiHarmony.sharedDirection}`,
+      ],
+      headline: `用「${fengShuiHarmony.bridgeElement}」五行与「${fengShuiHarmony.sharedColor}」软装作媒介，化解双人方位差异`,
+      content: `${fengShuiHarmony.homeAdvice} ${fengShuiHarmony.officeAdvice}`,
+      actionableTips: [
+        `空间色彩：客厅与主卧可点缀「${fengShuiHarmony.sharedColor}」，避免大面积使用同时克制双方喜用神的颜色。`,
+        `共同开运物：书房或客厅「${fengShuiHarmony.sharedDirection}」位保持明亮整洁，摆放属「${fengShuiHarmony.bridgeElement}」的器物或绿植/晶石。`,
+      ],
+    },
+    {
+      id: 'timeline_future',
+      title: '未来流年共舞与节点规划',
+      subtitle: '双人走势叠加 · 同频高峰年 · 托底节奏',
+      badge: `长久稳固 ${subScores.longTerm}`,
+      evidenceTags: topYears.map((t) => `${t.year}(${t.ganZhi})`),
+      headline: `未来最易同频起势的高光年份：${topYears.map((t) => `${t.year}年`).join('、')}`,
+      content: `把两人的流年曲线叠在一起观察，可以清晰看到彼此运气交替托底的妙处：在 ${topYears
+        .map((t) => `${t.year}（${t.ganZhi}年，${t.combinedTag}）`)
+        .join('、')} 这几个窗口，双方能量共振明显走强，非常适合合力推动置业、婚嫁、深造或联合项目落地。而在遇到「一强托底」年份时，走旺的一方多担待、多输出正向情绪，走低的一方则顺势做减法休养生息，关系便能稳如磐石。`,
+      actionableTips: [
+        `近期年度策略：${dualTimeline[2]?.note ?? ''}`,
+      ],
+    },
+  ];
+
+  return {
+    ...metrics,
+    id: `syn_${Date.now()}`,
+    createdAt: new Date().toISOString(),
+    source: 'local-engine',
+    sealTag,
+    headline,
+    dimensions,
+    rawPromptEvidence,
+  };
+}
+
+export async function enhanceSynastryWithAI(
+  baseReport: SynastryReport,
+  settings: AiSettings,
+): Promise<SynastryReport> {
+  if (!settings.enabled || !settings.apiKey.trim() || !settings.baseUrl.trim()) {
+    return baseReport;
+  }
+
+  const systemPrompt = `你是一位兼通东方《子平真诠》《合婚古法》与西方占星合盘（Synastry）的命理宗师「玄机先生」。
+你必须严格遵守以下铁律：
+1. 绝不得篡改或重算输入中提供的双方四柱、十神、喜用神、通关五行、星盘落座、跨盘相位与流年评分，所有结论必须以【硬证据】为基准。
+2. 风格：先出直截了当的合盘结论，再引用双方具体的干支合冲、互补五行或星盘相位作证；针对「${RELATION_LABEL[baseReport.relationType]}」给出可落地的相处、财务与风水空间调整建议，严禁制造恐慌或拆散式恐吓。
+3. 必须严格返回合法 JSON 对象（不要用多余文字包裹），结构如下：
+{
+  "sealTag": "6-12字合盘批语印章",
+  "headline": "80-130字双人合盘总断",
+  "dimensions": {
+    "overview": { "headline": "...", "content": "200字左右深度合断", "actionableTips": ["建议1", "建议2"] },
+    "communication": { "headline": "...", "content": "...", "actionableTips": ["..."] },
+    "emotion_attraction": { "headline": "...", "content": "...", "actionableTips": ["..."] },
+    "career_wealth": { "headline": "...", "content": "...", "actionableTips": ["..."] },
+    "fengshui_cohabit": { "headline": "...", "content": "...", "actionableTips": ["..."] },
+    "timeline_future": { "headline": "...", "content": "...", "actionableTips": ["..."] }
+  }
+}`;
+
+  const { data, actualModel } = await postChatCompletionWithResilience(
+    settings,
+    [
+      { role: 'system', content: systemPrompt },
+      {
+        role: 'user',
+        content: `请基于以下双人排盘对比硬证据，为二人撰写深度合盘全书 JSON：\n\n${baseReport.rawPromptEvidence}`,
+      },
+    ],
+    0.7,
+  );
+
+  const choices = data?.choices as Array<{ message?: { content?: string } }> | undefined;
+  const rawContent: string = choices?.[0]?.message?.content ?? '';
+  const cleaned = extractJsonObject(rawContent);
+  const parsed = JSON.parse(cleaned) as {
+    sealTag?: string;
+    headline?: string;
+    dimensions?: Record<string, { headline?: string; content?: string; actionableTips?: string[] }>;
+  };
+
+  const mergedDimensions = baseReport.dimensions.map((sec) => {
+    const aiSec = parsed.dimensions?.[sec.id];
+    if (!aiSec) return sec;
+    return {
+      ...sec,
+      headline: aiSec.headline?.trim() || sec.headline,
+      content: aiSec.content?.trim() || sec.content,
+      actionableTips:
+        Array.isArray(aiSec.actionableTips) && aiSec.actionableTips.length > 0
+          ? aiSec.actionableTips
+          : sec.actionableTips,
+    };
+  });
+
+  return {
+    ...baseReport,
+    source: 'ai-enhanced',
+    modelName: actualModel,
+    sealTag: parsed.sealTag?.trim() || baseReport.sealTag,
+    headline: parsed.headline?.trim() || baseReport.headline,
+    dimensions: mergedDimensions,
+  };
+}
+
+export async function askSynastryMaster(
+  question: string,
+  report: SynastryReport,
+  history: ChatMessage[],
+  settings: AiSettings,
+): Promise<string> {
+  if (settings.enabled && settings.apiKey.trim() && settings.baseUrl.trim()) {
+    const { data } = await postChatCompletionWithResilience(
+      settings,
+      [
+        {
+          role: 'system',
+          content: `你是东方新中式命理宗师「玄机先生」。请严格依据下方双人的【真实合盘硬证据】回答追问，不篡改排盘事实；回答需“先给结论，再摆双方命盘/星盘/风水依据”，给出温暖笃定且可执行的建议。\n\n${report.rawPromptEvidence}`,
+        },
+        ...history.slice(-6).map((m) => ({
+          role: m.role,
+          content: m.content,
+        })),
+        { role: 'user', content: question },
+      ],
+      0.72,
+    );
+    const choices = data?.choices as Array<{ message?: { content?: string } }> | undefined;
+    const reply: string = choices?.[0]?.message?.content ?? '';
+    if (reply.trim()) return reply.trim();
+  }
+
+  const nameA = report.personA.name || '甲方';
+  const nameB = report.personB.name || '乙方';
+  const q = question.trim();
+  const topYear = report.dualTimeline.find((t) => t.year >= new Date().getFullYear() && t.combinedTag === '双星同辉') ?? report.dualTimeline[2];
+
+  if (q.includes('风水') || q.includes('住') || q.includes('办公') || q.includes('床') || q.includes('方位')) {
+    return `【结论：以「${report.fengShuiHarmony.bridgeElement}」居中调和，兼顾各自财位最稳】\n\n${nameA}吉利方位在「${report.fengShuiHarmony.personADirection}」，${nameB}吉利方位在「${report.fengShuiHarmony.personBDirection}」。\n\n• 共同居家：${report.fengShuiHarmony.homeAdvice}\n• 办公协作：${report.fengShuiHarmony.officeAdvice}\n• 开运配色：多使用「${report.fengShuiHarmony.sharedColor}」系软装作为两人气场的桥梁。`;
+  }
+
+  if (q.includes('结婚') || q.includes('合伙') || q.includes('今年') || q.includes('明年') || q.includes('合适')) {
+    return `【结论：当前合盘综合评分 ${report.overallScore}/100，把握共振窗口即可稳步推进】\n\n依据对比证据：${report.baziHighlights.elementComplementNotes[0]}；${report.baziHighlights.branchInteractions[0]}\n\n• 流年节点：${topYear ? `「${topYear.year}（${topYear.ganZhi}年）」属于两人「${topYear.combinedTag}」窗口（${nameA} ${topYear.scoreA}分 / ${nameB} ${topYear.scoreB}分），非常利于定局大事。` : '近两年两人运势整体平稳，适合循序推进。'}\n• 建议动作：先统一目标与权责边界，大事提前半年筹备落地。`;
+  }
+
+  return `已依据你们的双人合盘证据（${report.sealTag} · 契合度 ${report.overallScore}分）为你推演：\n\n• 互补核心：${report.baziHighlights.elementComplementNotes[0]}\n• 沟通与相处：${report.astroHighlights.elementSyncNote}\n• 风水借力：共同宜朝「${report.fengShuiHarmony.sharedDirection}」，搭配「${report.fengShuiHarmony.sharedColor}」增强双人运势共振。\n\n💡 当前处于本地玄机规则引擎；若在右上角配置好 API Key，可对“${q}”展开更细致的双人推演。`;
 }

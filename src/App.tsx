@@ -4,12 +4,23 @@ import { AiSettingsModal } from './components/AiSettingsModal';
 import { BaguaCompassBg } from './components/BaguaCompassBg';
 import { InputAltar } from './components/InputAltar';
 import { ReportDashboard } from './components/ReportDashboard';
+import { SynastryDashboard } from './components/SynastryDashboard';
 import {
   askOracleMaster,
+  askSynastryMaster,
   enhanceReportWithAI,
+  enhanceSynastryWithAI,
   generateLocalMasterReport,
+  generateLocalSynastryReport,
 } from './services/oracleService';
-import type { AiSettings, ChatMessage, OracleFullReport, OracleInput } from './types/oracle';
+import type {
+  AiSettings,
+  ChatMessage,
+  OracleFullReport,
+  OracleInput,
+  SynastryRelationType,
+  SynastryReport,
+} from './types/oracle';
 
 const STORAGE_SETTINGS_KEY = 'xuanji_ai_settings_v1';
 const STORAGE_HISTORY_KEY = 'xuanji_saved_reports_v1';
@@ -33,6 +44,25 @@ const DEFAULT_INPUT: OracleInput = {
   knowExactBirthTime: true,
 };
 
+const DEFAULT_PERSON_B: OracleInput = {
+  name: '',
+  mode: 'synastry',
+  calendarType: 'solar',
+  year: 1999,
+  month: 11,
+  day: 8,
+  hour: 21,
+  minute: 15,
+  isLeapMonth: false,
+  gender: 'female',
+  cityName: '上海',
+  longitude: 121.4737,
+  latitude: 31.2304,
+  timezoneOffsetHours: 8,
+  useTrueSolarTime: true,
+  knowExactBirthTime: true,
+};
+
 const DEFAULT_AI_SETTINGS: AiSettings = {
   enabled: false,
   providerPreset: 'deepseek',
@@ -43,7 +73,11 @@ const DEFAULT_AI_SETTINGS: AiSettings = {
 
 export function App() {
   const [input, setInput] = useState<OracleInput>(DEFAULT_INPUT);
+  const [personB, setPersonB] = useState<OracleInput>(DEFAULT_PERSON_B);
+  const [relationType, setRelationType] = useState<SynastryRelationType>('love');
+
   const [report, setReport] = useState<OracleFullReport | null>(null);
+  const [synastryReport, setSynastryReport] = useState<SynastryReport | null>(null);
   const [savedReports, setSavedReports] = useState<OracleFullReport[]>(() => {
     try {
       const raw = localStorage.getItem(STORAGE_HISTORY_KEY);
@@ -77,32 +111,47 @@ export function App() {
     }
   }, [aiSettings]);
 
-  // Support mobile swipe-back / browser Back button to return cleanly from Report to Input
+  const hasActiveResult = Boolean(report || synastryReport);
+
+  // Support mobile swipe-back / browser Back button to return cleanly from any Report view to Input
   useEffect(() => {
     const handlePopState = () => {
       setReport(null);
+      setSynastryReport(null);
       setShowHistoryDrawer(false);
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  const openReportView = (nextReport: OracleFullReport) => {
-    if (!report) {
+  const pushReportHistory = () => {
+    if (!hasActiveResult) {
       try {
         window.history.pushState({ view: 'report' }, '');
       } catch {
         // Ignore
       }
     }
-    setReport(nextReport);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const openReportView = (nextReport: OracleFullReport) => {
+    pushReportHistory();
+    setSynastryReport(null);
+    setReport(nextReport);
+  };
+
+  const openSynastryView = (nextSynastry: SynastryReport) => {
+    pushReportHistory();
+    setReport(null);
+    setSynastryReport(nextSynastry);
   };
 
   const handleReturnToInput = () => {
     setShowHistoryDrawer(false);
-    if (report) {
+    if (report || synastryReport) {
       setReport(null);
+      setSynastryReport(null);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       if (window.history.state?.view === 'report') {
         try {
@@ -123,10 +172,34 @@ export function App() {
     }
   };
 
-  const handleGenerateReport = async (overrideInput?: OracleInput) => {
+  const handleGenerate = async (
+    overrideInput?: OracleInput,
+    overridePersonB?: OracleInput,
+    overrideRel?: SynastryRelationType,
+  ) => {
     const activeInput = overrideInput ?? input;
+    const activePersonB = overridePersonB ?? personB;
+    const activeRel = overrideRel ?? relationType;
     setAiError(null);
     setChatMessages([]);
+
+    if (activeInput.mode === 'synastry') {
+      const localSyn = generateLocalSynastryReport(activeInput, activePersonB, activeRel);
+      openSynastryView(localSyn);
+
+      if (aiSettings.enabled && aiSettings.apiKey.trim()) {
+        setAiLoading(true);
+        try {
+          const upgraded = await enhanceSynastryWithAI(localSyn, aiSettings);
+          setSynastryReport(upgraded);
+        } catch (err) {
+          setAiError(err instanceof Error ? err.message : '大模型生成异常');
+        } finally {
+          setAiLoading(false);
+        }
+      }
+      return;
+    }
 
     const localReport = generateLocalMasterReport(activeInput);
     openReportView(localReport);
@@ -147,13 +220,18 @@ export function App() {
   };
 
   const handleEnhanceCurrent = async () => {
-    if (!report) return;
+    if (!report && !synastryReport) return;
     setAiError(null);
     setAiLoading(true);
     try {
-      const upgraded = await enhanceReportWithAI(report, aiSettings);
-      setReport(upgraded);
-      persistHistory([upgraded, ...savedReports.filter((r) => r.id !== upgraded.id)].slice(0, 8));
+      if (synastryReport) {
+        const upgraded = await enhanceSynastryWithAI(synastryReport, aiSettings);
+        setSynastryReport(upgraded);
+      } else if (report) {
+        const upgraded = await enhanceReportWithAI(report, aiSettings);
+        setReport(upgraded);
+        persistHistory([upgraded, ...savedReports.filter((r) => r.id !== upgraded.id)].slice(0, 8));
+      }
     } catch (err) {
       setAiError(err instanceof Error ? err.message : '大模型增强失败');
     } finally {
@@ -162,7 +240,7 @@ export function App() {
   };
 
   const handleAskQuestion = async (q: string) => {
-    if (!report) return;
+    if (!report && !synastryReport) return;
     const userMsg: ChatMessage = {
       id: `u_${Date.now()}`,
       role: 'user',
@@ -174,7 +252,9 @@ export function App() {
     setChatLoading(true);
 
     try {
-      const reply = await askOracleMaster(q, report, chatMessages, aiSettings);
+      const reply = synastryReport
+        ? await askSynastryMaster(q, synastryReport, chatMessages, aiSettings)
+        : await askOracleMaster(q, report!, chatMessages, aiSettings);
       const botMsg: ChatMessage = {
         id: `a_${Date.now()}`,
         role: 'assistant',
@@ -196,6 +276,11 @@ export function App() {
   };
 
   const isAiReady = aiSettings.enabled && aiSettings.apiKey.trim().length > 0;
+  const mobileTitle = synastryReport
+    ? `${synastryReport.personA.name || '甲方'} × ${synastryReport.personB.name || '乙方'}`
+    : report
+      ? `${report.input.name || '缘主'} · 命理全书`
+      : '';
 
   return (
     <div className="min-h-screen bg-xuanji-canvas relative overflow-x-hidden">
@@ -206,9 +291,8 @@ export function App() {
       {/* Top App Bar */}
       <header className="sticky top-0 z-30 border-b border-[#d4af37]/18 bg-[#08080c]/90 backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
-          {/* Left: Back button on mobile report view, or Brand */}
           <div className="flex items-center gap-2 min-w-0">
-            {report ? (
+            {hasActiveResult && (
               <button
                 type="button"
                 onClick={handleReturnToInput}
@@ -218,12 +302,12 @@ export function App() {
                 <ChevronLeft className="w-4 h-4" />
                 <span>返回</span>
               </button>
-            ) : null}
+            )}
 
             <button
               type="button"
               onClick={handleReturnToInput}
-              className={`flex items-center gap-2 cursor-pointer group min-w-0 ${report ? 'hidden sm:flex' : 'flex'}`}
+              className={`flex items-center gap-2 cursor-pointer group min-w-0 ${hasActiveResult ? 'hidden sm:flex' : 'flex'}`}
             >
               <span className="cinnabar-seal w-8 h-8 rounded-lg flex items-center justify-center font-seal font-bold text-sm shrink-0">
                 玄
@@ -238,14 +322,14 @@ export function App() {
               </div>
             </button>
 
-            {report && (
+            {hasActiveResult && (
               <div className="sm:hidden text-sm font-seal font-semibold text-[#f8e6b0] truncate">
-                {report.input.name || '缘主'} · 命理全书
+                {mobileTitle}
               </div>
             )}
           </div>
 
-          {/* Right Action Controls (compact on mobile, expressive on desktop) */}
+          {/* Right Action Controls */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {savedReports.length > 0 && (
               <div className="relative">
@@ -341,9 +425,20 @@ export function App() {
 
       {/* Main Content */}
       <main className="relative z-10 pt-2 sm:pt-4">
-        {!report ? (
-          <InputAltar input={input} onChange={setInput} onSubmit={handleGenerateReport} />
-        ) : (
+        {synastryReport ? (
+          <SynastryDashboard
+            report={synastryReport}
+            aiSettings={aiSettings}
+            aiLoading={aiLoading}
+            aiError={aiError}
+            chatMessages={chatMessages}
+            chatLoading={chatLoading}
+            onEnhanceWithAi={handleEnhanceCurrent}
+            onOpenAiSettings={() => setSettingsOpen(true)}
+            onAskQuestion={handleAskQuestion}
+            onReset={handleReturnToInput}
+          />
+        ) : report ? (
           <ReportDashboard
             report={report}
             aiSettings={aiSettings}
@@ -355,6 +450,16 @@ export function App() {
             onOpenAiSettings={() => setSettingsOpen(true)}
             onAskQuestion={handleAskQuestion}
             onReset={handleReturnToInput}
+          />
+        ) : (
+          <InputAltar
+            input={input}
+            personB={personB}
+            relationType={relationType}
+            onChange={setInput}
+            onChangePersonB={setPersonB}
+            onChangeRelationType={setRelationType}
+            onSubmit={handleGenerate}
           />
         )}
       </main>
