@@ -15,16 +15,34 @@
 }
 
 @layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
   body {
     font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
     background-color: #08080c;
     color: #ece3d2;
     overflow-x: hidden;
+    touch-action: manipulation;
   }
 
   h1, h2, h3, .font-seal {
     font-family: var(--font-serif-sc);
   }
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 /* Subtle dark obsidian Xuan-paper & celestial grid backdrop */

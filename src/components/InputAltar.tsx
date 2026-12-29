@@ -163,55 +163,68 @@ export const InputAltar: React.FC<Props> = ({ input, onChange, onSubmit }) => {
   };
 
   return (
-    <section className="relative max-w-4xl mx-auto px-4 pt-6 pb-16">
+    <section className="relative max-w-4xl mx-auto px-3 sm:px-4 pt-3 sm:pt-6 pb-28 sm:pb-16">
       {/* Hero Title */}
-      <div className="text-center space-y-4 mb-9">
-        <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full border border-[#d4af37]/30 bg-[#d4af37]/10 text-xs text-[#f2d98d]">
-          <Sparkles className="w-3.5 h-3.5" />
-          <span>真太阳时精准排盘 · 紫微参断 · 实时天文星历 · 人生 K 线</span>
+      <div className="text-center space-y-2.5 sm:space-y-4 mb-5 sm:mb-9">
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-[#d4af37]/30 bg-[#d4af37]/10 text-[11px] sm:text-xs text-[#f2d98d]">
+          <Sparkles className="w-3.5 h-3.5 shrink-0" />
+          <span>真太阳时排盘 · 紫微参断 · 实时星历 · 人生 K 线</span>
         </div>
-        <h1 className="text-3xl sm:text-5xl font-seal font-bold tracking-wide gold-text-gradient leading-tight">
+        <h1 className="text-2xl sm:text-5xl font-seal font-bold tracking-wide gold-text-gradient leading-tight">
           玄机阁 · 命理与星盘全书
         </h1>
-        <p className="max-w-2xl mx-auto text-sm sm:text-base text-[#b8ae99] leading-relaxed">
-          输入生辰八字或选择星座，一键生成包含<span className="text-[#efe6d5]">今日/本周/本月/流年运势</span>、
-          <span className="text-[#efe6d5]">85 年人生 K 线</span>与<span className="text-[#efe6d5]">性格、事业、财富、感情、婚姻、家庭、风水</span>全景批注。
+        <p className="max-w-2xl mx-auto text-xs sm:text-base text-[#b8ae99] leading-relaxed px-1">
+          输入生辰或选定星座，一键生成<span className="text-[#efe6d5]">近况运势</span>、
+          <span className="text-[#efe6d5]">85 年人生 K 线</span>与<span className="text-[#efe6d5]">事业财富感情婚姻</span>全书。
         </p>
       </div>
 
       {/* Main Card */}
-      <div className="gold-border-card-strong rounded-2xl p-5 sm:p-8 space-y-6">
-        {/* Mode Switcher */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          {(
-            [
-              { id: 'combined', title: '东西合参（推荐）', desc: '八字 + 紫微 + 本命星盘三盘同断' },
-              { id: 'bazi', title: '东方八字命理', desc: '四柱十神 · 真太阳时 · 大运 K 线' },
-              { id: 'astrology', title: '西方星座星盘', desc: '一键选星座快测 / 生辰三巨头深排' },
-            ] as const
-          ).map((item) => {
-            const active = input.mode === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleModeChange(item.id)}
-                className={`text-left rounded-xl p-3.5 border transition-all cursor-pointer ${
-                  active
-                    ? 'border-[#d4af37] bg-[#d4af37]/14 shadow-[0_0_24px_-8px_rgba(212,175,55,0.4)]'
-                    : 'border-[#d4af37]/20 bg-white/[0.02] hover:border-[#d4af37]/45'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className={`font-seal font-semibold text-sm ${active ? 'text-[#f8e6b0]' : 'text-[#ddd3c0]'}`}>
-                    {item.title}
-                  </span>
-                  {active && <span className="w-2 h-2 rounded-full bg-[#d4af37]" />}
-                </div>
-                <p className="text-xs text-[#9c927d] mt-1">{item.desc}</p>
-              </button>
-            );
-          })}
+      <div className="gold-border-card-strong rounded-2xl p-4 sm:p-8 space-y-5 sm:space-y-6">
+        {/* Mode Switcher: App segmented strip on mobile, cards on desktop */}
+        <div className="space-y-2">
+          <div className="grid grid-cols-3 gap-1.5 sm:gap-2.5 rounded-xl bg-black/45 p-1 sm:bg-transparent sm:p-0 border border-[#d4af37]/18 sm:border-0">
+            {(
+              [
+                { id: 'combined', title: '东西合参', badge: '推荐', desc: '八字 + 紫微 + 本命星盘三盘同断' },
+                { id: 'bazi', title: '八字命理', badge: '', desc: '四柱十神 · 真太阳时 · 大运 K 线' },
+                { id: 'astrology', title: '星座星盘', badge: '', desc: '一键选星座快测 / 生辰三巨头深排' },
+              ] as const
+            ).map((item) => {
+              const active = input.mode === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleModeChange(item.id)}
+                  className={`rounded-lg sm:rounded-xl py-2.5 px-2 sm:p-3.5 sm:border text-center sm:text-left transition-all cursor-pointer ${
+                    active
+                      ? 'bg-[#d4af37]/20 sm:bg-[#d4af37]/14 text-[#f8e6b0] sm:border-[#d4af37] shadow-[0_0_20px_-8px_rgba(212,175,55,0.45)]'
+                      : 'text-[#a59b88] sm:border-[#d4af37]/20 sm:bg-white/[0.02] hover:text-[#efe6d5] sm:hover:border-[#d4af37]/45'
+                  }`}
+                >
+                  <div className="flex items-center justify-center sm:justify-between gap-1">
+                    <span className={`font-seal font-semibold text-xs sm:text-sm ${active ? 'text-[#f8e6b0]' : 'text-[#ddd3c0]'}`}>
+                      {item.title}
+                    </span>
+                    {item.badge && (
+                      <span className="hidden sm:inline-block text-[10px] px-1.5 py-0.5 rounded bg-[#d4af37]/20 text-[#f2d98d]">
+                        {item.badge}
+                      </span>
+                    )}
+                  </div>
+                  <p className="hidden sm:block text-xs text-[#9c927d] mt-1">{item.desc}</p>
+                </button>
+              );
+            })}
+          </div>
+          <p className="sm:hidden text-[11px] text-[#9c927d] text-center">
+            {input.mode === 'combined'
+              ? '东西合参：八字 + 紫微 + 本命星盘三盘同断（推荐）'
+              : input.mode === 'bazi'
+                ? '东方八字：四柱十神 · 真太阳时 · 大运人生 K 线'
+                : '西方占星：一键选星座快测，或填生辰算月亮/上升'}
+          </p>
         </div>
 
         {/* Astrology Sub-toggle: Quick Zodiac vs Full Birth Ephemeris */}
@@ -240,7 +253,7 @@ export const InputAltar: React.FC<Props> = ({ input, onChange, onSubmit }) => {
         {/* Quick Zodiac Selector */}
         {isQuickZodiac ? (
           <div className="space-y-4">
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 sm:gap-2.5">
               {ZODIAC_SIGNS.map((sign) => {
                 const selected = input.quickZodiacId === sign.id;
                 return (
@@ -248,20 +261,20 @@ export const InputAltar: React.FC<Props> = ({ input, onChange, onSubmit }) => {
                     key={sign.id}
                     type="button"
                     onClick={() => onChange({ ...input, quickZodiacId: sign.id })}
-                    className={`rounded-xl p-3 border text-left transition-all cursor-pointer ${
+                    className={`rounded-xl p-2.5 sm:p-3 border text-left transition-all cursor-pointer ${
                       selected
                         ? 'border-[#d4af37] bg-[#d4af37]/16 shadow-[0_0_20px_-6px_rgba(212,175,55,0.45)]'
                         : 'border-[#d4af37]/18 bg-white/[0.02] hover:border-[#d4af37]/45'
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-xl text-[#f2d98d]">{sign.symbol}</span>
+                      <span className="text-lg sm:text-xl text-[#f2d98d]">{sign.symbol}</span>
                       <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/5 text-[#a99e8a]">
-                        {sign.element}象
+                        {sign.element}
                       </span>
                     </div>
-                    <div className="font-seal font-semibold text-sm text-[#efe6d5] mt-1">{sign.name}</div>
-                    <div className="text-[11px] text-[#8d8371]">{sign.dateRange}</div>
+                    <div className="font-seal font-semibold text-xs sm:text-sm text-[#efe6d5] mt-1">{sign.name}</div>
+                    <div className="text-[10px] sm:text-[11px] text-[#8d8371]">{sign.dateRange}</div>
                   </button>
                 );
               })}
@@ -269,8 +282,8 @@ export const InputAltar: React.FC<Props> = ({ input, onChange, onSubmit }) => {
           </div>
         ) : (
           /* Birth Data Form */
-          <div className="space-y-5">
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
+          <div className="space-y-4 sm:space-y-5">
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5 sm:gap-4">
               {/* Name */}
               <div className="sm:col-span-5 space-y-1.5">
                 <label className="text-xs text-[#b5aa95] flex items-center gap-1.5">
@@ -281,84 +294,88 @@ export const InputAltar: React.FC<Props> = ({ input, onChange, onSubmit }) => {
                   value={input.name}
                   onChange={(e) => onChange({ ...input, name: e.target.value })}
                   placeholder="例如：玄机缘主 / 自己名字"
-                  className="w-full rounded-xl bg-black/45 border border-[#d4af37]/25 px-3.5 py-2.5 text-sm text-[#efe6d5] placeholder:text-[#6e6657] focus:outline-none focus:border-[#d4af37]"
+                  className="w-full min-h-[44px] rounded-xl bg-black/45 border border-[#d4af37]/25 px-3.5 py-2.5 text-base sm:text-sm text-[#efe6d5] placeholder:text-[#6e6657] focus:outline-none focus:border-[#d4af37]"
                 />
               </div>
 
-              {/* Gender */}
-              <div className="sm:col-span-4 space-y-1.5">
-                <label className="text-xs text-[#b5aa95] block">命造性别（定大运顺逆）</label>
-                <div className="grid grid-cols-2 gap-2">
-                  {(
-                    [
-                      { id: 'male', label: '乾造 · 男' },
-                      { id: 'female', label: '坤造 · 女' },
-                    ] as const
-                  ).map((g) => (
-                    <button
-                      key={g.id}
-                      type="button"
-                      onClick={() => onChange({ ...input, gender: g.id })}
-                      className={`py-2.5 rounded-xl border text-sm transition cursor-pointer ${
-                        input.gender === g.id
-                          ? 'border-[#d4af37] bg-[#d4af37]/18 text-[#f8e6b0] font-medium'
-                          : 'border-[#d4af37]/20 bg-black/35 text-[#9c927d] hover:text-[#efe6d5]'
-                      }`}
-                    >
-                      {g.label}
-                    </button>
-                  ))}
+              {/* Gender + Calendar 2-up on mobile */}
+              <div className="grid grid-cols-2 sm:contents gap-2.5">
+                {/* Gender */}
+                <div className="sm:col-span-4 space-y-1.5">
+                  <label className="text-xs text-[#b5aa95] block">性别</label>
+                  <div className="grid grid-cols-2 gap-1.5 sm:gap-2">
+                    {(
+                      [
+                        { id: 'male', label: '男' },
+                        { id: 'female', label: '女' },
+                      ] as const
+                    ).map((g) => (
+                      <button
+                        key={g.id}
+                        type="button"
+                        onClick={() => onChange({ ...input, gender: g.id })}
+                        className={`min-h-[44px] py-2 rounded-xl border text-sm transition cursor-pointer ${
+                          input.gender === g.id
+                            ? 'border-[#d4af37] bg-[#d4af37]/18 text-[#f8e6b0] font-medium'
+                            : 'border-[#d4af37]/20 bg-black/35 text-[#9c927d] hover:text-[#efe6d5]'
+                        }`}
+                      >
+                        <span className="hidden sm:inline">{g.id === 'male' ? '乾造 · 男' : '坤造 · 女'}</span>
+                        <span className="sm:hidden">{g.label}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
 
-              {/* Calendar Type */}
-              <div className="sm:col-span-3 space-y-1.5">
-                <label className="text-xs text-[#b5aa95] flex items-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5 text-[#d4af37]" /> 历法类型
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {(
-                    [
-                      { id: 'solar', label: '公历' },
-                      { id: 'lunar', label: '农历' },
-                    ] as const
-                  ).map((c) => (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => {
-                        const nextMaxDay = getMaxDays(input.year, input.month, c.id, input.isLeapMonth);
-                        onChange({
-                          ...input,
-                          calendarType: c.id,
-                          day: Math.min(input.day, nextMaxDay),
-                        });
-                      }}
-                      className={`py-2.5 rounded-xl border text-sm transition cursor-pointer ${
-                        input.calendarType === c.id
-                          ? 'border-[#d4af37] bg-[#d4af37]/18 text-[#f8e6b0] font-medium'
-                          : 'border-[#d4af37]/20 bg-black/35 text-[#9c927d] hover:text-[#efe6d5]'
-                      }`}
-                    >
-                      {c.label}
-                    </button>
-                  ))}
+                {/* Calendar Type */}
+                <div className="sm:col-span-3 space-y-1.5">
+                  <label className="text-xs text-[#b5aa95] flex items-center gap-1">
+                    <Calendar className="w-3.5 h-3.5 text-[#d4af37]" /> 历法
+                  </label>
+                  <div className="grid grid-cols-2 gap-1.5 sm:gap-2">
+                    {(
+                      [
+                        { id: 'solar', label: '公历' },
+                        { id: 'lunar', label: '农历' },
+                      ] as const
+                    ).map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => {
+                          const nextMaxDay = getMaxDays(input.year, input.month, c.id, input.isLeapMonth);
+                          onChange({
+                            ...input,
+                            calendarType: c.id,
+                            day: Math.min(input.day, nextMaxDay),
+                          });
+                        }}
+                        className={`min-h-[44px] py-2 rounded-xl border text-sm transition cursor-pointer ${
+                          input.calendarType === c.id
+                            ? 'border-[#d4af37] bg-[#d4af37]/18 text-[#f8e6b0] font-medium'
+                            : 'border-[#d4af37]/20 bg-black/35 text-[#9c927d] hover:text-[#efe6d5]'
+                        }`}
+                      >
+                        {c.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
 
             {/* Date & Time Row */}
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-              <div className="space-y-1.5">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3">
+              <div className="space-y-1.5 col-span-2 sm:col-span-1">
                 <label className="text-xs text-[#b5aa95] block">出生年份</label>
-                <div className="flex items-center rounded-xl bg-black/45 border border-[#d4af37]/25 focus-within:border-[#d4af37] overflow-hidden">
+                <div className="flex items-center min-h-[44px] rounded-xl bg-black/45 border border-[#d4af37]/25 focus-within:border-[#d4af37] overflow-hidden">
                   <button
                     type="button"
                     aria-label="减少一年"
                     onClick={() => stepYear(-1)}
-                    className="px-2.5 py-2.5 text-[#a99e8a] hover:text-[#f2d98d] hover:bg-white/[0.04] transition cursor-pointer shrink-0"
+                    className="px-3.5 sm:px-2.5 py-2.5 text-[#a99e8a] hover:text-[#f2d98d] hover:bg-white/[0.04] transition cursor-pointer shrink-0"
                   >
-                    <Minus className="w-3.5 h-3.5" />
+                    <Minus className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                   </button>
                   <input
                     type="text"
@@ -400,15 +417,15 @@ export const InputAltar: React.FC<Props> = ({ input, onChange, onSubmit }) => {
                         stepYear(-1);
                       }
                     }}
-                    className="w-full min-w-0 bg-transparent px-1 py-2.5 text-center text-sm text-[#efe6d5] tabular-nums focus:outline-none"
+                    className="w-full min-w-0 bg-transparent px-1 py-2 text-center text-base sm:text-sm text-[#efe6d5] tabular-nums focus:outline-none"
                   />
                   <button
                     type="button"
                     aria-label="增加一年"
                     onClick={() => stepYear(1)}
-                    className="px-2.5 py-2.5 text-[#a99e8a] hover:text-[#f2d98d] hover:bg-white/[0.04] transition cursor-pointer shrink-0"
+                    className="px-3.5 sm:px-2.5 py-2.5 text-[#a99e8a] hover:text-[#f2d98d] hover:bg-white/[0.04] transition cursor-pointer shrink-0"
                   >
-                    <Plus className="w-3.5 h-3.5" />
+                    <Plus className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                   </button>
                 </div>
               </div>
@@ -426,7 +443,7 @@ export const InputAltar: React.FC<Props> = ({ input, onChange, onSubmit }) => {
                       day: Math.min(input.day, nextMaxDay),
                     });
                   }}
-                  className="w-full rounded-xl bg-black/60 border border-[#d4af37]/25 px-3 py-2.5 text-sm text-[#efe6d5] focus:outline-none focus:border-[#d4af37]"
+                  className="w-full min-h-[44px] rounded-xl bg-black/60 border border-[#d4af37]/25 px-3 py-2 text-base sm:text-sm text-[#efe6d5] focus:outline-none focus:border-[#d4af37]"
                 >
                   {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                     <option key={m} value={m} className="bg-[#111118]">
@@ -441,7 +458,7 @@ export const InputAltar: React.FC<Props> = ({ input, onChange, onSubmit }) => {
                 <select
                   value={Math.min(input.day, maxDays)}
                   onChange={(e) => onChange({ ...input, day: Number(e.target.value) })}
-                  className="w-full rounded-xl bg-black/60 border border-[#d4af37]/25 px-3 py-2.5 text-sm text-[#efe6d5] focus:outline-none focus:border-[#d4af37]"
+                  className="w-full min-h-[44px] rounded-xl bg-black/60 border border-[#d4af37]/25 px-3 py-2 text-base sm:text-sm text-[#efe6d5] focus:outline-none focus:border-[#d4af37]"
                 >
                   {Array.from({ length: maxDays }, (_, i) => i + 1).map((d) => (
                     <option key={d} value={d} className="bg-[#111118]">
@@ -457,7 +474,7 @@ export const InputAltar: React.FC<Props> = ({ input, onChange, onSubmit }) => {
                   value={input.hour}
                   disabled={!input.knowExactBirthTime}
                   onChange={(e) => onChange({ ...input, hour: Number(e.target.value) })}
-                  className="w-full rounded-xl bg-black/60 border border-[#d4af37]/25 px-3 py-2.5 text-sm text-[#efe6d5] disabled:opacity-45 focus:outline-none focus:border-[#d4af37]"
+                  className="w-full min-h-[44px] rounded-xl bg-black/60 border border-[#d4af37]/25 px-3 py-2 text-base sm:text-sm text-[#efe6d5] disabled:opacity-45 focus:outline-none focus:border-[#d4af37]"
                 >
                   {HOURS.map((h) => (
                     <option key={h.value} value={h.value} className="bg-[#111118]">
@@ -467,13 +484,13 @@ export const InputAltar: React.FC<Props> = ({ input, onChange, onSubmit }) => {
                 </select>
               </div>
 
-              <div className="space-y-1.5 col-span-2 sm:col-span-1">
+              <div className="space-y-1.5">
                 <label className="text-xs text-[#b5aa95] block">分钟</label>
                 <select
                   value={input.minute}
                   disabled={!input.knowExactBirthTime}
                   onChange={(e) => onChange({ ...input, minute: Number(e.target.value) })}
-                  className="w-full rounded-xl bg-black/60 border border-[#d4af37]/25 px-3 py-2.5 text-sm text-[#efe6d5] disabled:opacity-45 focus:outline-none focus:border-[#d4af37]"
+                  className="w-full min-h-[44px] rounded-xl bg-black/60 border border-[#d4af37]/25 px-3 py-2 text-base sm:text-sm text-[#efe6d5] disabled:opacity-45 focus:outline-none focus:border-[#d4af37]"
                 >
                   {[0, 10, 15, 20, 30, 40, 45, 50].map((min) => (
                     <option key={min} value={min} className="bg-[#111118]">
@@ -485,7 +502,7 @@ export const InputAltar: React.FC<Props> = ({ input, onChange, onSubmit }) => {
             </div>
 
             {/* City & True Solar Time Row */}
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-end">
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5 sm:gap-4 items-end">
               <div className="sm:col-span-5 space-y-1.5">
                 <label className="text-xs text-[#b5aa95] flex items-center gap-1.5">
                   <MapPin className="w-3.5 h-3.5 text-[#d4af37]" /> 出生城市（真太阳时 & 上升星座）
@@ -493,7 +510,7 @@ export const InputAltar: React.FC<Props> = ({ input, onChange, onSubmit }) => {
                 <select
                   value={input.cityName}
                   onChange={(e) => handleCitySelect(e.target.value)}
-                  className="w-full rounded-xl bg-black/60 border border-[#d4af37]/25 px-3.5 py-2.5 text-sm text-[#efe6d5] focus:outline-none focus:border-[#d4af37]"
+                  className="w-full min-h-[44px] rounded-xl bg-black/60 border border-[#d4af37]/25 px-3.5 py-2 text-base sm:text-sm text-[#efe6d5] focus:outline-none focus:border-[#d4af37]"
                 >
                   {CITIES.map((city) => (
                     <option key={city.name} value={city.name} className="bg-[#111118]">
@@ -547,28 +564,30 @@ export const InputAltar: React.FC<Props> = ({ input, onChange, onSubmit }) => {
           </div>
         )}
 
-        {/* Submit CTA */}
-        <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-[#d4af37]/15">
+        {/* Submit CTA (sticky bottom bar on mobile, inline on desktop) */}
+        <div className="sm:pt-2 sm:border-t sm:border-[#d4af37]/15 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="text-xs text-[#9c927d] flex items-center gap-2">
-            <Compass className="w-4 h-4 text-[#d4af37]" />
+            <Compass className="w-4 h-4 text-[#d4af37] shrink-0" />
             <span>排盘核心完全在本地由开源历法与天文库实时算成，零幻觉且保护隐私</span>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              if (editingYear !== null) {
-                const updated = commitYearValue(editingYear);
-                setEditingYear(null);
-                onSubmit(updated);
-              } else {
-                onSubmit();
-              }
-            }}
-            className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-gradient-to-r from-[#d4af37] via-[#e4c465] to-[#c4962c] text-[#110e08] font-seal font-bold text-base tracking-wider shadow-[0_10px_30px_-8px_rgba(212,175,55,0.55)] hover:brightness-110 active:scale-[0.99] transition cursor-pointer flex items-center justify-center gap-2"
-          >
-            <Star className="w-4 h-4 fill-current" />
-            <span>立起命盘 · 推演全书</span>
-          </button>
+          <div className="fixed bottom-0 inset-x-0 z-20 bg-[#09090e]/95 backdrop-blur-md border-t border-[#d4af37]/25 px-4 py-3 pb-safe sm:static sm:bg-transparent sm:backdrop-blur-none sm:border-0 sm:p-0 w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={() => {
+                if (editingYear !== null) {
+                  const updated = commitYearValue(editingYear);
+                  setEditingYear(null);
+                  onSubmit(updated);
+                } else {
+                  onSubmit();
+                }
+              }}
+              className="w-full sm:w-auto min-h-[46px] px-8 py-3 rounded-xl bg-gradient-to-r from-[#d4af37] via-[#e4c465] to-[#c4962c] text-[#110e08] font-seal font-bold text-base tracking-wider shadow-[0_10px_30px_-8px_rgba(212,175,55,0.55)] hover:brightness-110 active:scale-[0.98] transition cursor-pointer flex items-center justify-center gap-2"
+            >
+              <Star className="w-4 h-4 fill-current" />
+              <span>立起命盘 · 推演全书</span>
+            </button>
+          </div>
         </div>
       </div>
 

@@ -94,32 +94,37 @@ export const LifeKLineChart: React.FC<Props> = ({ points, daYunList }) => {
           </span>
         </div>
 
-        <div className="inline-flex rounded-lg border border-[#d4af37]/25 bg-black/40 p-0.5 text-xs">
+        <div className="grid grid-cols-3 w-full sm:w-auto sm:inline-flex rounded-lg border border-[#d4af37]/25 bg-black/40 p-0.5 text-xs">
           {(
             [
-              { id: 'near10', label: '近十二年流年' },
-              { id: 'prime', label: '壮岁三十五载' },
-              { id: 'all', label: '全人生 1–85岁' },
+              { id: 'near10', label: '近十二年流年', shortLabel: '近12年' },
+              { id: 'prime', label: '壮岁三十五载', shortLabel: '壮岁35载' },
+              { id: 'all', label: '全人生 1–85岁', shortLabel: '全人生' },
             ] as const
           ).map((tab) => (
             <button
               key={tab.id}
               type="button"
               onClick={() => setRange(tab.id)}
-              className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer ${
+              className={`px-2 sm:px-3 py-1.5 rounded-md transition-colors cursor-pointer text-center ${
                 range === tab.id
                   ? 'bg-[#d4af37]/20 text-[#f2d98d] font-medium'
                   : 'text-[#9e9481] hover:text-[#ece3d2]'
               }`}
             >
-              {tab.label}
+              <span className="hidden sm:inline">{tab.label}</span>
+              <span className="sm:hidden">{tab.shortLabel}</span>
             </button>
           ))}
         </div>
       </div>
 
+      <div className="sm:hidden text-[11px] text-[#8d8371] text-center">
+        ← 左右滑动图表查看历年运势，轻点柱体看详批 →
+      </div>
+
       {/* SVG Candlestick Chart */}
-      <div className="rounded-xl border border-[#d4af37]/20 bg-[#0b0b11]/90 p-2 md:p-3 overflow-x-auto">
+      <div className="rounded-xl border border-[#d4af37]/20 bg-[#0b0b11]/90 p-2 md:p-3 overflow-x-auto touch-pan-x">
         <svg viewBox={`0 0 ${width} ${height}`} className="w-full min-w-[640px] h-auto select-none">
           {/* DaYun subtle alternating bands */}
           {daYunSpans.map((sp, i) => {
@@ -320,8 +325,8 @@ export const LifeKLineChart: React.FC<Props> = ({ points, daYunList }) => {
         </div>
       )}
 
-      {/* DaYun Ribbon */}
-      <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-2">
+      {/* DaYun Ribbon: horizontal scroll strip on mobile, full grid on desktop */}
+      <div className="flex overflow-x-auto no-scrollbar sm:grid sm:grid-cols-5 lg:grid-cols-9 gap-2 pb-1">
         {daYunList.map((dy) => (
           <button
             key={dy.index}
@@ -330,7 +335,7 @@ export const LifeKLineChart: React.FC<Props> = ({ points, daYunList }) => {
               const target = points.find((p) => p.year === dy.startYear);
               if (target) setSelectedYear(target.year);
             }}
-            className={`text-left rounded-lg p-2.5 border transition-all cursor-pointer ${
+            className={`min-w-[106px] sm:min-w-0 shrink-0 text-left rounded-lg p-2.5 border transition-all cursor-pointer ${
               dy.isCurrent
                 ? 'border-[#d4af37] bg-[#d4af37]/14 shadow-[0_0_20px_-6px_rgba(212,175,55,0.35)]'
                 : 'border-[#d4af37]/18 bg-white/[0.02] hover:border-[#d4af37]/45'

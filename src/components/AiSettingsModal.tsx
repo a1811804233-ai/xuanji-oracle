@@ -107,12 +107,19 @@ export const AiSettingsModal: React.FC<Props> = ({ open, settings, onClose, onSa
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-      <div className="gold-border-card-strong rounded-2xl w-full max-w-lg p-6 space-y-4 relative max-h-[92vh] overflow-y-auto">
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
+      onClick={onClose}
+    >
+      <div
+        className="gold-border-card-strong rounded-t-2xl sm:rounded-2xl w-full max-w-lg p-5 sm:p-6 pb-safe space-y-4 relative max-h-[90vh] overflow-y-auto"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="w-10 h-1 rounded-full bg-[#d4af37]/35 mx-auto -mt-1 mb-1 sm:hidden" />
         <button
           type="button"
           onClick={onClose}
-          className="absolute right-4 top-4 text-[#9c927d] hover:text-[#f2d98d] cursor-pointer"
+          className="absolute right-4 top-4 p-1.5 text-[#9c927d] hover:text-[#f2d98d] cursor-pointer"
           aria-label="关闭设置"
         >
           <X className="w-5 h-5" />
@@ -208,7 +215,7 @@ export const AiSettingsModal: React.FC<Props> = ({ open, settings, onClose, onSa
               value={draft.baseUrl}
               onChange={(e) => setDraft({ ...draft, baseUrl: e.target.value })}
               placeholder="https://api.deepseek.com/v1"
-              className="w-full rounded-xl bg-black/45 border border-[#d4af37]/25 px-3.5 py-2 text-sm text-[#efe6d5] focus:outline-none focus:border-[#d4af37]"
+              className="w-full min-h-[42px] rounded-xl bg-black/45 border border-[#d4af37]/25 px-3.5 py-2 text-base sm:text-sm text-[#efe6d5] focus:outline-none focus:border-[#d4af37]"
             />
           </div>
 
@@ -230,7 +237,7 @@ export const AiSettingsModal: React.FC<Props> = ({ open, settings, onClose, onSa
               value={draft.model}
               onChange={(e) => setDraft({ ...draft, model: e.target.value })}
               placeholder="deepseek-chat"
-              className="w-full rounded-xl bg-black/45 border border-[#d4af37]/25 px-3.5 py-2 text-sm text-[#efe6d5] focus:outline-none focus:border-[#d4af37]"
+              className="w-full min-h-[42px] rounded-xl bg-black/45 border border-[#d4af37]/25 px-3.5 py-2 text-base sm:text-sm text-[#efe6d5] focus:outline-none focus:border-[#d4af37]"
             />
             {fetchedModels.length > 0 && (
               <div className="mt-2 max-h-24 overflow-y-auto flex flex-wrap gap-1.5 p-2 rounded-lg bg-black/35 border border-[#d4af37]/15">
@@ -266,7 +273,7 @@ export const AiSettingsModal: React.FC<Props> = ({ open, settings, onClose, onSa
                 }));
               }}
               placeholder={draft.providerPreset === 'gemini' ? 'AIza...' : 'sk-...'}
-              className="w-full rounded-xl bg-black/45 border border-[#d4af37]/25 px-3.5 py-2 text-sm text-[#efe6d5] focus:outline-none focus:border-[#d4af37]"
+              className="w-full min-h-[42px] rounded-xl bg-black/45 border border-[#d4af37]/25 px-3.5 py-2 text-base sm:text-sm text-[#efe6d5] focus:outline-none focus:border-[#d4af37]"
             />
           </div>
         </div>

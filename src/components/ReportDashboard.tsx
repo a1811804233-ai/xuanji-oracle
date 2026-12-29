@@ -122,10 +122,20 @@ export const ReportDashboard: React.FC<Props> = ({
     setQuestionInput('');
   };
 
+  const scrollToSection = (id: string) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   return (
-    <div className="max-w-6xl mx-auto px-4 pt-4 pb-20 space-y-8">
+    <div className="max-w-6xl mx-auto px-3 sm:px-4 pt-2 sm:pt-4 pb-28 md:pb-20 space-y-5 sm:space-y-8">
       {/* 1. Hero Seal Banner */}
-      <section className="gold-border-card-strong rounded-2xl p-5 sm:p-7 relative overflow-hidden">
+      <section
+        id="sec-overview"
+        className="scroll-mt-16 gold-border-card-strong rounded-2xl p-4 sm:p-7 relative overflow-hidden"
+      >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="space-y-3 max-w-3xl">
             <div className="flex flex-wrap items-center gap-2.5">
@@ -166,12 +176,12 @@ export const ReportDashboard: React.FC<Props> = ({
             )}
           </div>
 
-          <div className="flex flex-wrap lg:flex-col items-stretch sm:items-center lg:items-end gap-2.5 shrink-0">
+          <div className="flex flex-col items-stretch lg:items-end gap-2.5 shrink-0">
             <button
               type="button"
               disabled={aiLoading}
               onClick={aiSettings.enabled && aiSettings.apiKey.trim() ? onEnhanceWithAi : onOpenAiSettings}
-              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#d4af37] to-[#c4962c] text-[#110e08] font-seal font-bold text-xs sm:text-sm flex items-center justify-center gap-2 hover:brightness-110 disabled:opacity-60 cursor-pointer shadow-[0_8px_24px_-6px_rgba(212,175,55,0.5)]"
+              className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#d4af37] to-[#c4962c] text-[#110e08] font-seal font-bold text-xs sm:text-sm flex items-center justify-center gap-2 hover:brightness-110 active:scale-[0.98] disabled:opacity-60 cursor-pointer shadow-[0_8px_24px_-6px_rgba(212,175,55,0.5)]"
             >
               <Wand2 className="w-4 h-4" />
               <span>
@@ -183,23 +193,23 @@ export const ReportDashboard: React.FC<Props> = ({
               </span>
             </button>
 
-            <div className="flex items-center gap-2">
+            <div className="grid grid-cols-2 sm:flex items-center gap-2">
               <button
                 type="button"
                 onClick={handleCopyMarkdown}
-                className="px-3.5 py-2 rounded-xl border border-[#d4af37]/30 bg-black/35 text-xs text-[#e5dac6] hover:border-[#d4af37]/60 flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[40px] px-3.5 py-2 rounded-xl border border-[#d4af37]/30 bg-black/35 text-xs text-[#e5dac6] hover:border-[#d4af37]/60 flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Copy className="w-3.5 h-3.5 text-[#d4af37]" />
-                {copied ? '已复制 Markdown' : '复制完整报告'}
+                {copied ? '已复制' : '复制全文'}
               </button>
 
               <button
                 type="button"
                 onClick={onReset}
-                className="px-3.5 py-2 rounded-xl border border-white/15 bg-white/[0.03] text-xs text-[#b8ae99] hover:text-[#f2d98d] flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[40px] px-3.5 py-2 rounded-xl border border-white/15 bg-white/[0.03] text-xs text-[#b8ae99] hover:text-[#f2d98d] flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                重新起盘
+                返回重测
               </button>
             </div>
           </div>
@@ -223,7 +233,7 @@ export const ReportDashboard: React.FC<Props> = ({
       </section>
 
       {/* 2. Recent Fortunes Compass (Today / Week / Month / Year) */}
-      <section className="gold-border-card rounded-2xl p-5 sm:p-6 space-y-5">
+      <section id="sec-recent" className="scroll-mt-16 gold-border-card rounded-2xl p-4 sm:p-6 space-y-4 sm:space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 className="text-lg sm:text-xl font-seal font-bold text-[#f2d98d] flex items-center gap-2">
@@ -235,19 +245,19 @@ export const ReportDashboard: React.FC<Props> = ({
             </p>
           </div>
 
-          <div className="inline-flex rounded-xl border border-[#d4af37]/25 bg-black/45 p-1">
+          <div className="grid grid-cols-4 w-full sm:w-auto sm:inline-flex rounded-xl border border-[#d4af37]/25 bg-black/45 p-1">
             {report.recentFortunes.map((f) => (
               <button
                 key={f.key}
                 type="button"
                 onClick={() => setRecentTab(f.key)}
-                className={`px-3.5 py-1.5 rounded-lg text-xs transition cursor-pointer ${
+                className={`px-2 sm:px-3.5 py-2 sm:py-1.5 rounded-lg text-xs transition cursor-pointer text-center ${
                   recentTab === f.key
                     ? 'bg-[#d4af37]/25 text-[#f8e6b0] font-semibold'
                     : 'text-[#9e9481] hover:text-[#efe6d5]'
                 }`}
               >
-                {f.label}
+                {f.label.replace('运势', '').replace('气运', '').replace('运程', '')}
               </button>
             ))}
           </div>
@@ -347,7 +357,7 @@ export const ReportDashboard: React.FC<Props> = ({
 
       {/* 3. Bazi Four Pillars + Five Elements + Ziwei */}
       {report.bazi && (
-        <section className="gold-border-card rounded-2xl p-5 sm:p-6 space-y-6">
+        <section id="sec-chart" className="scroll-mt-16 gold-border-card rounded-2xl p-4 sm:p-6 space-y-5 sm:space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-lg sm:text-xl font-seal font-bold text-[#f2d98d]">
@@ -514,7 +524,7 @@ export const ReportDashboard: React.FC<Props> = ({
 
       {/* 4. Life K-Line & DaYun */}
       {report.bazi && (
-        <section className="gold-border-card rounded-2xl p-5 sm:p-6 space-y-4">
+        <section id="sec-kline" className="scroll-mt-16 gold-border-card rounded-2xl p-4 sm:p-6 space-y-4">
           <div>
             <h3 className="text-lg sm:text-xl font-seal font-bold text-[#f2d98d] flex items-center gap-2">
               <Flame className="w-5 h-5 text-[#d4af37]" />
@@ -530,7 +540,10 @@ export const ReportDashboard: React.FC<Props> = ({
 
       {/* 5. Western Astrology Chart & Placements */}
       {report.astrology && (
-        <section className="gold-border-card rounded-2xl p-5 sm:p-6 space-y-5">
+        <section
+          id={report.bazi ? 'sec-astro' : 'sec-chart'}
+          className="scroll-mt-16 gold-border-card rounded-2xl p-4 sm:p-6 space-y-5"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-lg sm:text-xl font-seal font-bold text-[#f2d98d]">
@@ -631,7 +644,7 @@ export const ReportDashboard: React.FC<Props> = ({
       )}
 
       {/* 6. Eight Life Dimensions Panoramic Chapters */}
-      <section className="space-y-4">
+      <section id="sec-dimensions" className="scroll-mt-16 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 className="text-lg sm:text-xl font-seal font-bold text-[#f2d98d]">
@@ -642,11 +655,11 @@ export const ReportDashboard: React.FC<Props> = ({
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex overflow-x-auto no-scrollbar sm:flex-wrap gap-1.5 pb-1 sm:pb-0">
             <button
               type="button"
               onClick={() => setActiveDimFilter('all')}
-              className={`px-3 py-1 rounded-lg text-xs border transition cursor-pointer ${
+              className={`shrink-0 px-3 py-1.5 sm:py-1 rounded-lg text-xs border transition cursor-pointer ${
                 activeDimFilter === 'all'
                   ? 'border-[#d4af37] bg-[#d4af37]/20 text-[#f8e6b0]'
                   : 'border-white/10 bg-white/[0.02] text-[#9c927d] hover:text-[#efe6d5]'
@@ -659,7 +672,7 @@ export const ReportDashboard: React.FC<Props> = ({
                 key={d.id}
                 type="button"
                 onClick={() => setActiveDimFilter(d.id)}
-                className={`px-2.5 py-1 rounded-lg text-xs border transition cursor-pointer ${
+                className={`shrink-0 px-2.5 py-1.5 sm:py-1 rounded-lg text-xs border transition cursor-pointer ${
                   activeDimFilter === d.id
                     ? 'border-[#d4af37] bg-[#d4af37]/20 text-[#f8e6b0]'
                     : 'border-white/10 bg-white/[0.02] text-[#9c927d] hover:text-[#efe6d5]'
@@ -721,7 +734,7 @@ export const ReportDashboard: React.FC<Props> = ({
       </section>
 
       {/* 7. Interactive Ask Master + Inspect Raw Evidence */}
-      <section className="gold-border-card-strong rounded-2xl p-5 sm:p-6 space-y-5">
+      <section id="sec-ask" className="scroll-mt-16 gold-border-card-strong rounded-2xl p-4 sm:p-6 space-y-4 sm:space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 className="text-lg sm:text-xl font-seal font-bold text-[#f2d98d] flex items-center gap-2">
@@ -751,14 +764,14 @@ export const ReportDashboard: React.FC<Props> = ({
         )}
 
         {/* Quick Questions */}
-        <div className="flex flex-wrap gap-2">
+        <div className="flex overflow-x-auto no-scrollbar sm:flex-wrap gap-2 pb-1 sm:pb-0">
           {QUICK_QUESTIONS.map((q) => (
             <button
               key={q}
               type="button"
               disabled={chatLoading}
               onClick={() => onAskQuestion(q)}
-              className="text-xs px-3 py-1.5 rounded-full border border-[#d4af37]/28 bg-[#d4af37]/8 text-[#e9dbb9] hover:bg-[#d4af37]/18 disabled:opacity-50 transition cursor-pointer"
+              className="shrink-0 sm:shrink text-xs px-3.5 py-2 sm:py-1.5 rounded-full border border-[#d4af37]/28 bg-[#d4af37]/8 text-[#e9dbb9] hover:bg-[#d4af37]/18 disabled:opacity-50 transition cursor-pointer"
             >
               {q}
             </button>
@@ -774,7 +787,7 @@ export const ReportDashboard: React.FC<Props> = ({
                 className={`rounded-xl p-3.5 text-sm leading-relaxed whitespace-pre-wrap ${
                   msg.role === 'user'
                     ? 'bg-[#d4af37]/14 border border-[#d4af37]/35 text-[#f8e6b0] ml-6 sm:ml-16'
-                    : 'bg-black/45 border border-white/10 text-[#dfd5c3] mr-4 sm:mr-12'
+                    : 'bg-black/45 border border-white/10 text-[#dfd5c3] mr-2 sm:mr-12'
                 }`}
               >
                 <div className="text-[11px] text-[#9c927d] mb-1">
@@ -787,24 +800,73 @@ export const ReportDashboard: React.FC<Props> = ({
         )}
 
         {/* Input Form */}
-        <form onSubmit={handleSendChat} className="flex gap-2.5">
+        <form onSubmit={handleSendChat} className="flex gap-2">
           <input
             type="text"
             value={questionInput}
             onChange={(e) => setQuestionInput(e.target.value)}
-            placeholder="输入想追问的问题（例如：我适合去南方城市发展吗？今年农历几月适合谈合作？）"
-            className="flex-1 rounded-xl bg-black/50 border border-[#d4af37]/30 px-4 py-3 text-sm text-[#efe6d5] placeholder:text-[#6e6657] focus:outline-none focus:border-[#d4af37]"
+            placeholder="输入想追问的问题（如：明年适合跳槽吗？）"
+            className="flex-1 min-w-0 min-h-[44px] rounded-xl bg-black/50 border border-[#d4af37]/30 px-3.5 sm:px-4 py-2.5 text-base sm:text-sm text-[#efe6d5] placeholder:text-[#6e6657] focus:outline-none focus:border-[#d4af37]"
           />
           <button
             type="submit"
             disabled={chatLoading || !questionInput.trim()}
-            className="px-5 py-3 rounded-xl bg-gradient-to-r from-[#d4af37] to-[#c4962c] text-[#110e08] font-medium text-sm flex items-center gap-1.5 disabled:opacity-45 cursor-pointer shrink-0"
+            className="min-h-[44px] px-4 sm:px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#d4af37] to-[#c4962c] text-[#110e08] font-medium text-sm flex items-center gap-1.5 disabled:opacity-45 cursor-pointer shrink-0"
           >
             <Send className="w-4 h-4" />
-            <span>{chatLoading ? '推演中…' : '问卜'}</span>
+            <span>{chatLoading ? '推演…' : '问卜'}</span>
           </button>
         </form>
       </section>
+
+      {/* Mobile Native Bottom App Navigation Bar */}
+      <nav
+        aria-label="移动端报告导航"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[#d4af37]/25 bg-[#09090e]/95 backdrop-blur-md pb-safe"
+      >
+        <div className="grid grid-cols-5 h-14">
+          <button
+            type="button"
+            onClick={() => scrollToSection('sec-overview')}
+            className="flex flex-col items-center justify-center gap-0.5 text-[11px] text-[#e5dac6] active:text-[#f2d98d] cursor-pointer"
+          >
+            <Sun className="w-4 h-4 text-[#d4af37]" />
+            <span>总览</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => scrollToSection(report.bazi ? 'sec-chart' : 'sec-recent')}
+            className="flex flex-col items-center justify-center gap-0.5 text-[11px] text-[#e5dac6] active:text-[#f2d98d] cursor-pointer"
+          >
+            <Compass className="w-4 h-4 text-[#d4af37]" />
+            <span>{report.bazi ? '命盘' : '运势'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => scrollToSection(report.bazi ? 'sec-kline' : 'sec-chart')}
+            className="flex flex-col items-center justify-center gap-0.5 text-[11px] text-[#e5dac6] active:text-[#f2d98d] cursor-pointer"
+          >
+            <Flame className="w-4 h-4 text-[#d4af37]" />
+            <span>{report.bazi ? 'K线' : '星盘'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => scrollToSection('sec-dimensions')}
+            className="flex flex-col items-center justify-center gap-0.5 text-[11px] text-[#e5dac6] active:text-[#f2d98d] cursor-pointer"
+          >
+            <Sparkles className="w-4 h-4 text-[#d4af37]" />
+            <span>精批</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => scrollToSection('sec-ask')}
+            className="flex flex-col items-center justify-center gap-0.5 text-[11px] text-[#f2d98d] active:scale-95 cursor-pointer"
+          >
+            <MessageCircleQuestion className="w-4 h-4 text-[#f2d98d]" />
+            <span>问卜</span>
+          </button>
+        </div>
+      </nav>
     </div>
   );
 };

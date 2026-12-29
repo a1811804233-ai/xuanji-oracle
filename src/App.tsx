@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { History, KeyRound, Sparkles, Trash2 } from 'lucide-react';
+import { ChevronLeft, History, KeyRound, Sparkles, Trash2, X } from 'lucide-react';
 import { AiSettingsModal } from './components/AiSettingsModal';
 import { BaguaCompassBg } from './components/BaguaCompassBg';
 import { InputAltar } from './components/InputAltar';
@@ -77,6 +77,43 @@ export function App() {
     }
   }, [aiSettings]);
 
+  // Support mobile swipe-back / browser Back button to return cleanly from Report to Input
+  useEffect(() => {
+    const handlePopState = () => {
+      setReport(null);
+      setShowHistoryDrawer(false);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const openReportView = (nextReport: OracleFullReport) => {
+    if (!report) {
+      try {
+        window.history.pushState({ view: 'report' }, '');
+      } catch {
+        // Ignore
+      }
+    }
+    setReport(nextReport);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleReturnToInput = () => {
+    setShowHistoryDrawer(false);
+    if (report) {
+      setReport(null);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (window.history.state?.view === 'report') {
+        try {
+          window.history.back();
+        } catch {
+          // Ignore
+        }
+      }
+    }
+  };
+
   const persistHistory = (nextList: OracleFullReport[]) => {
     setSavedReports(nextList);
     try {
@@ -92,9 +129,8 @@ export function App() {
     setChatMessages([]);
 
     const localReport = generateLocalMasterReport(activeInput);
-    setReport(localReport);
+    openReportView(localReport);
     persistHistory([localReport, ...savedReports.filter((r) => r.id !== localReport.id)].slice(0, 8));
-    window.scrollTo({ top: 0, behavior: 'smooth' });
 
     if (aiSettings.enabled && aiSettings.apiKey.trim()) {
       setAiLoading(true);
@@ -159,81 +195,123 @@ export function App() {
     }
   };
 
+  const isAiReady = aiSettings.enabled && aiSettings.apiKey.trim().length > 0;
+
   return (
     <div className="min-h-screen bg-xuanji-canvas relative overflow-x-hidden">
       {/* Subtle Ambient Rotating Compass */}
-      <BaguaCompassBg className="fixed -top-44 -right-44 w-[520px] h-[520px] z-0" />
-      <BaguaCompassBg className="fixed -bottom-52 -left-48 w-[480px] h-[480px] z-0 opacity-60" />
+      <BaguaCompassBg className="fixed -top-28 -right-28 w-[320px] h-[320px] sm:-top-44 sm:-right-44 sm:w-[520px] sm:h-[520px] z-0" />
+      <BaguaCompassBg className="fixed -bottom-36 -left-32 w-[300px] h-[300px] sm:-bottom-52 sm:-left-48 sm:w-[480px] sm:h-[480px] z-0 opacity-60" />
 
-      {/* Top Navigation */}
-      <header className="sticky top-0 z-30 border-b border-[#d4af37]/18 bg-[#08080c]/85 backdrop-blur-md">
-        <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => setReport(null)}
-            className="flex items-center gap-2.5 cursor-pointer group"
-          >
-            <span className="cinnabar-seal w-8 h-8 rounded-lg flex items-center justify-center font-seal font-bold text-sm">
-              玄
-            </span>
-            <div className="text-left">
-              <div className="font-seal font-bold text-base text-[#f8e6b0] leading-none group-hover:text-[#d4af37] transition">
-                玄机阁
-              </div>
-              <div className="text-[10px] text-[#8d8371] tracking-widest mt-0.5">
-                XUANJI ORACLE · 命理星盘
-              </div>
-            </div>
-          </button>
+      {/* Top App Bar */}
+      <header className="sticky top-0 z-30 border-b border-[#d4af37]/18 bg-[#08080c]/90 backdrop-blur-md">
+        <div className="max-w-6xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
+          {/* Left: Back button on mobile report view, or Brand */}
+          <div className="flex items-center gap-2 min-w-0">
+            {report ? (
+              <button
+                type="button"
+                onClick={handleReturnToInput}
+                aria-label="返回重新起盘"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 -ml-1 rounded-xl border border-[#d4af37]/30 bg-[#d4af37]/10 text-[#f8e6b0] text-xs font-medium hover:bg-[#d4af37]/20 active:scale-95 transition cursor-pointer shrink-0"
+              >
+                <ChevronLeft className="w-4 h-4" />
+                <span>返回</span>
+              </button>
+            ) : null}
 
-          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleReturnToInput}
+              className={`flex items-center gap-2 cursor-pointer group min-w-0 ${report ? 'hidden sm:flex' : 'flex'}`}
+            >
+              <span className="cinnabar-seal w-8 h-8 rounded-lg flex items-center justify-center font-seal font-bold text-sm shrink-0">
+                玄
+              </span>
+              <div className="text-left min-w-0">
+                <div className="font-seal font-bold text-base text-[#f8e6b0] leading-none group-hover:text-[#d4af37] transition">
+                  玄机阁
+                </div>
+                <div className="text-[10px] text-[#8d8371] tracking-widest mt-0.5 truncate">
+                  XUANJI ORACLE · 命理星盘
+                </div>
+              </div>
+            </button>
+
+            {report && (
+              <div className="sm:hidden text-sm font-seal font-semibold text-[#f8e6b0] truncate">
+                {report.input.name || '缘主'} · 命理全书
+              </div>
+            )}
+          </div>
+
+          {/* Right Action Controls (compact on mobile, expressive on desktop) */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {savedReports.length > 0 && (
               <div className="relative">
                 <button
                   type="button"
                   onClick={() => setShowHistoryDrawer((v) => !v)}
-                  className="px-3 py-1.5 rounded-xl border border-[#d4af37]/25 bg-white/[0.03] text-xs text-[#dfd5c3] hover:border-[#d4af37]/50 flex items-center gap-1.5 cursor-pointer"
+                  className="px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-xl border border-[#d4af37]/25 bg-white/[0.03] text-xs text-[#dfd5c3] hover:border-[#d4af37]/50 flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
                   <History className="w-3.5 h-3.5 text-[#d4af37]" />
-                  <span>命盘档案 ({savedReports.length})</span>
+                  <span className="hidden sm:inline">命盘档案 ({savedReports.length})</span>
+                  <span className="sm:hidden">{savedReports.length}</span>
                 </button>
 
                 {showHistoryDrawer && (
-                  <div className="absolute right-0 mt-2 w-72 rounded-xl gold-border-card-strong p-2 space-y-1 z-40">
-                    <div className="px-2 py-1 text-[11px] text-[#9c927d] flex items-center justify-between">
-                      <span>最近测算档案</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          persistHistory([]);
-                          setShowHistoryDrawer(false);
-                        }}
-                        className="text-rose-300/80 hover:text-rose-300 inline-flex items-center gap-0.5 cursor-pointer"
-                      >
-                        <Trash2 className="w-3 h-3" /> 清空
-                      </button>
+                  <>
+                    <div
+                      className="fixed inset-0 z-40 bg-black/60 sm:bg-transparent"
+                      onClick={() => setShowHistoryDrawer(false)}
+                    />
+                    <div className="fixed inset-x-0 bottom-0 sm:inset-auto sm:absolute sm:right-0 sm:mt-2 sm:w-80 rounded-t-2xl sm:rounded-xl gold-border-card-strong p-3 pb-safe space-y-1.5 z-50 max-h-[70vh] overflow-y-auto">
+                      <div className="w-10 h-1 rounded-full bg-[#d4af37]/35 mx-auto mb-2 sm:hidden" />
+                      <div className="px-2 py-1 text-xs text-[#9c927d] flex items-center justify-between">
+                        <span>最近测算档案（{savedReports.length}）</span>
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              persistHistory([]);
+                              setShowHistoryDrawer(false);
+                            }}
+                            className="text-rose-300/80 hover:text-rose-300 inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" /> 清空
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setShowHistoryDrawer(false)}
+                            className="sm:hidden text-[#9c927d] hover:text-[#f2d98d]"
+                            aria-label="关闭档案"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                      {savedReports.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            openReportView(item);
+                            setInput(item.input);
+                            setChatMessages([]);
+                            setShowHistoryDrawer(false);
+                          }}
+                          className="w-full text-left px-3 py-2.5 rounded-xl bg-white/[0.02] hover:bg-[#d4af37]/12 transition cursor-pointer border border-white/5"
+                        >
+                          <div className="text-xs font-medium text-[#f2d98d]">
+                            {item.input.name || '缘主'} · {item.oracleSealTag}
+                          </div>
+                          <div className="text-[11px] text-[#8d8371] mt-0.5">
+                            {new Date(item.createdAt).toLocaleString()}
+                          </div>
+                        </button>
+                      ))}
                     </div>
-                    {savedReports.map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => {
-                          setReport(item);
-                          setInput(item.input);
-                          setChatMessages([]);
-                          setShowHistoryDrawer(false);
-                        }}
-                        className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-[#d4af37]/12 transition cursor-pointer"
-                      >
-                        <div className="text-xs font-medium text-[#f2d98d]">
-                          {item.input.name || '缘主'} · {item.oracleSealTag}
-                        </div>
-                        <div className="text-[10px] text-[#8d8371] mt-0.5">
-                          {new Date(item.createdAt).toLocaleString()}
-                        </div>
-                      </button>
-                    ))}
-                  </div>
+                  </>
                 )}
               </div>
             )}
@@ -241,29 +319,28 @@ export function App() {
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
-              className={`px-3 py-1.5 rounded-xl border text-xs flex items-center gap-1.5 transition cursor-pointer ${
-                aiSettings.enabled && aiSettings.apiKey.trim()
+              className={`px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-xl border text-xs flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
+                isAiReady
                   ? 'border-[#d4af37]/60 bg-[#d4af37]/16 text-[#f8e6b0]'
                   : 'border-[#d4af37]/25 bg-white/[0.03] text-[#cfc5b2] hover:border-[#d4af37]/50'
               }`}
             >
-              {aiSettings.enabled && aiSettings.apiKey.trim() ? (
-                <Sparkles className="w-3.5 h-3.5 text-[#f2d98d]" />
+              {isAiReady ? (
+                <Sparkles className="w-3.5 h-3.5 text-[#f2d98d] shrink-0" />
               ) : (
-                <KeyRound className="w-3.5 h-3.5 text-[#d4af37]" />
+                <KeyRound className="w-3.5 h-3.5 text-[#d4af37] shrink-0" />
               )}
-              <span>
-                {aiSettings.enabled && aiSettings.apiKey.trim()
-                  ? `AI 已就绪 (${aiSettings.model})`
-                  : '本地预置 AI 接口'}
+              <span className="hidden sm:inline">
+                {isAiReady ? `AI 已就绪 (${aiSettings.model})` : '本地预置 AI 接口'}
               </span>
+              <span className="sm:hidden">{isAiReady ? 'AI 已就绪' : 'AI 接口'}</span>
             </button>
           </div>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="relative z-10 pt-4">
+      <main className="relative z-10 pt-2 sm:pt-4">
         {!report ? (
           <InputAltar input={input} onChange={setInput} onSubmit={handleGenerateReport} />
         ) : (
@@ -277,7 +354,7 @@ export function App() {
             onEnhanceWithAi={handleEnhanceCurrent}
             onOpenAiSettings={() => setSettingsOpen(true)}
             onAskQuestion={handleAskQuestion}
-            onReset={() => setReport(null)}
+            onReset={handleReturnToInput}
           />
         )}
       </main>
