@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  ArrowLeftRight,
   Briefcase,
   Calendar,
   Compass,
@@ -16,12 +17,13 @@ import {
 import { LunarMonth, LunarYear, SolarMonth } from 'tyme4ts';
 import { CITIES } from '../data/cities';
 import { ZODIAC_SIGNS } from '../data/zodiacSigns';
-import type { OracleInput, OracleMode, SynastryRelationType } from '../types/oracle';
+import type { OracleFullReport, OracleInput, OracleMode, SynastryRelationType } from '../types/oracle';
 
 interface Props {
   input: OracleInput;
   personB: OracleInput;
   relationType: SynastryRelationType;
+  savedProfiles?: OracleFullReport[];
   onChange: (next: OracleInput) => void;
   onChangePersonB: (next: OracleInput) => void;
   onChangeRelationType: (next: SynastryRelationType) => void;
@@ -121,6 +123,7 @@ interface PersonFormProps {
   compact?: boolean;
   allowQuickZodiacToggle?: boolean;
   titleBadge?: string;
+  savedProfiles?: OracleFullReport[];
 }
 
 const PersonBirthFields: React.FC<PersonFormProps> = ({
@@ -130,6 +133,7 @@ const PersonBirthFields: React.FC<PersonFormProps> = ({
   compact = false,
   allowQuickZodiacToggle = false,
   titleBadge,
+  savedProfiles = [],
 }) => {
   const [editingYear, setEditingYear] = useState<string | null>(null);
 
@@ -180,25 +184,53 @@ const PersonBirthFields: React.FC<PersonFormProps> = ({
 
   return (
     <div className="space-y-4">
-      {(titleBadge || allowQuickZodiacToggle) && (
+      {(titleBadge || allowQuickZodiacToggle || savedProfiles.length > 0) && (
         <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#d4af37]/15">
           {titleBadge && (
             <span className="text-sm font-seal font-semibold text-[#f8e6b0]">{titleBadge}</span>
           )}
-          {allowQuickZodiacToggle && (
-            <button
-              type="button"
-              onClick={() =>
-                onChange({
-                  ...person,
-                  quickZodiacId: isQuickPartnerZodiac ? undefined : 'scorpio',
-                })
-              }
-              className="text-xs px-2.5 py-1 rounded-lg border border-[#d4af37]/35 bg-[#d4af37]/10 text-[#f2d98d] hover:bg-[#d4af37]/20 cursor-pointer"
-            >
-              {isQuickPartnerZodiac ? '改填对方生辰八字' : '只知道对方星座？'}
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {savedProfiles.length > 0 && (
+              <select
+                aria-label="从已保存档案导入"
+                defaultValue=""
+                onChange={(e) => {
+                  const found = savedProfiles.find((r) => r.id === e.target.value);
+                  if (found) {
+                    onChange({
+                      ...found.input,
+                      mode: person.mode,
+                    });
+                  }
+                  e.target.value = '';
+                }}
+                className="text-xs px-2 py-1 rounded-lg border border-[#d4af37]/30 bg-black/50 text-[#e7d8b5] focus:outline-none cursor-pointer"
+              >
+                <option value="" disabled className="bg-[#111118]">
+                  从档案导入…
+                </option>
+                {savedProfiles.map((r) => (
+                  <option key={r.id} value={r.id} className="bg-[#111118]">
+                    {r.input.name || '缘主'}（{r.input.year}-{r.input.month}-{r.input.day}）
+                  </option>
+                ))}
+              </select>
+            )}
+            {allowQuickZodiacToggle && (
+              <button
+                type="button"
+                onClick={() =>
+                  onChange({
+                    ...person,
+                    quickZodiacId: isQuickPartnerZodiac ? undefined : 'scorpio',
+                  })
+                }
+                className="text-xs px-2.5 py-1 rounded-lg border border-[#d4af37]/35 bg-[#d4af37]/10 text-[#f2d98d] hover:bg-[#d4af37]/20 cursor-pointer"
+              >
+                {isQuickPartnerZodiac ? '改填生辰' : '仅知星座？'}
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -528,6 +560,7 @@ export const InputAltar: React.FC<Props> = ({
   input,
   personB,
   relationType,
+  savedProfiles = [],
   onChange,
   onChangePersonB,
   onChangeRelationType,
@@ -661,7 +694,24 @@ export const InputAltar: React.FC<Props> = ({
               </div>
             </div>
 
-            {/* Two-Column Dual Person Cards */}
+            {/* Two-Column Dual Person Cards + Swap */}
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs text-[#9c927d]">填入双方生辰，支持从右上角已测算的「命盘档案」一键导入</span>
+              <button
+                type="button"
+                onClick={() => {
+                  const prevA = { ...input };
+                  const prevB = { ...personB };
+                  onChange({ ...prevB, mode: 'synastry' });
+                  onChangePersonB({ ...prevA, mode: 'synastry' });
+                }}
+                className="shrink-0 inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg border border-[#d4af37]/30 bg-black/40 text-[#f2d98d] hover:bg-[#d4af37]/12 cursor-pointer"
+              >
+                <ArrowLeftRight className="w-3.5 h-3.5" />
+                <span>互换甲乙</span>
+              </button>
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="rounded-xl border border-[#d4af37]/28 bg-black/30 p-4">
                 <PersonBirthFields
@@ -669,6 +719,8 @@ export const InputAltar: React.FC<Props> = ({
                   onChange={onChange}
                   defaultNamePlaceholder="例如：甲方（自己）"
                   compact
+                  allowQuickZodiacToggle
+                  savedProfiles={savedProfiles}
                   titleBadge="甲方 · 自己 / 主角"
                 />
               </div>
@@ -680,6 +732,7 @@ export const InputAltar: React.FC<Props> = ({
                   defaultNamePlaceholder="例如：乙方（伴侣 / 搭档）"
                   compact
                   allowQuickZodiacToggle
+                  savedProfiles={savedProfiles}
                   titleBadge="乙方 · 伴侣 / 搭档"
                 />
               </div>

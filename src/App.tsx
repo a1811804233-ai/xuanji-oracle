@@ -24,6 +24,7 @@ import type {
 
 const STORAGE_SETTINGS_KEY = 'xuanji_ai_settings_v1';
 const STORAGE_HISTORY_KEY = 'xuanji_saved_reports_v1';
+const STORAGE_SYNASTRY_KEY = 'xuanji_saved_synastry_v1';
 
 const DEFAULT_INPUT: OracleInput = {
   name: '',
@@ -86,6 +87,15 @@ export function App() {
       return [];
     }
   });
+  const [savedSynastryReports, setSavedSynastryReports] = useState<SynastryReport[]>(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_SYNASTRY_KEY);
+      return raw ? (JSON.parse(raw) as SynastryReport[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [historyTab, setHistoryTab] = useState<'single' | 'synastry'>('single');
   const [showHistoryDrawer, setShowHistoryDrawer] = useState(false);
 
   const [aiSettings, setAiSettings] = useState<AiSettings>(() => {
@@ -172,6 +182,15 @@ export function App() {
     }
   };
 
+  const persistSynastryHistory = (nextList: SynastryReport[]) => {
+    setSavedSynastryReports(nextList);
+    try {
+      localStorage.setItem(STORAGE_SYNASTRY_KEY, JSON.stringify(nextList.slice(0, 8)));
+    } catch {
+      // Ignore
+    }
+  };
+
   const handleGenerate = async (
     overrideInput?: OracleInput,
     overridePersonB?: OracleInput,
@@ -186,12 +205,18 @@ export function App() {
     if (activeInput.mode === 'synastry') {
       const localSyn = generateLocalSynastryReport(activeInput, activePersonB, activeRel);
       openSynastryView(localSyn);
+      persistSynastryHistory(
+        [localSyn, ...savedSynastryReports.filter((r) => r.id !== localSyn.id)].slice(0, 8),
+      );
 
       if (aiSettings.enabled && aiSettings.apiKey.trim()) {
         setAiLoading(true);
         try {
           const upgraded = await enhanceSynastryWithAI(localSyn, aiSettings);
           setSynastryReport(upgraded);
+          persistSynastryHistory(
+            [upgraded, ...savedSynastryReports.filter((r) => r.id !== upgraded.id)].slice(0, 8),
+          );
         } catch (err) {
           setAiError(err instanceof Error ? err.message : '大模型生成异常');
         } finally {
@@ -227,6 +252,9 @@ export function App() {
       if (synastryReport) {
         const upgraded = await enhanceSynastryWithAI(synastryReport, aiSettings);
         setSynastryReport(upgraded);
+        persistSynastryHistory(
+          [upgraded, ...savedSynastryReports.filter((r) => r.id !== upgraded.id)].slice(0, 8),
+        );
       } else if (report) {
         const upgraded = await enhanceReportWithAI(report, aiSettings);
         setReport(upgraded);
@@ -282,6 +310,106 @@ export function App() {
       ? `${report.input.name || '缘主'} · 命理全书`
       : '';
 
+  const historyDrawerHeader = (
+    <div className="flex items-center justify-between gap-2 px-1 shrink-0">
+      <div className="inline-flex rounded-lg bg-black/45 p-0.5 border border-[#d4af37]/20 text-[11px]">
+        <button
+          type="button"
+          onClick={() => setHistoryTab('single')}
+          className={`px-2.5 py-1 rounded-md cursor-pointer ${
+            historyTab === 'single' ? 'bg-[#d4af37]/22 text-[#f8e6b0]' : 'text-[#9c927d]'
+          }`}
+        >
+          单人 ({savedReports.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setHistoryTab('synastry')}
+          className={`px-2.5 py-1 rounded-md cursor-pointer ${
+            historyTab === 'synastry' ? 'bg-[#d4af37]/22 text-[#f8e6b0]' : 'text-[#9c927d]'
+          }`}
+        >
+          合盘 ({savedSynastryReports.length})
+        </button>
+      </div>
+
+      <div className="flex items-center gap-3 text-xs">
+        <button
+          type="button"
+          onClick={() => {
+            if (historyTab === 'single') persistHistory([]);
+            else persistSynastryHistory([]);
+            setShowHistoryDrawer(false);
+          }}
+          className="text-rose-300/80 hover:text-rose-300 inline-flex items-center gap-1 cursor-pointer"
+        >
+          <Trash2 className="w-3.5 h-3.5" /> 清空
+        </button>
+        <button
+          type="button"
+          onClick={() => setShowHistoryDrawer(false)}
+          className="sm:hidden text-[#9c927d] hover:text-[#f2d98d] p-1"
+          aria-label="关闭档案"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+    </div>
+  );
+
+  const historyDrawerList =
+    historyTab === 'single' ? (
+      savedReports.length > 0 ? (
+        savedReports.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => {
+              openReportView(item);
+              setInput(item.input);
+              setChatMessages([]);
+              setShowHistoryDrawer(false);
+            }}
+            className="w-full text-left px-3 py-2.5 rounded-xl bg-white/[0.02] hover:bg-[#d4af37]/12 transition cursor-pointer border border-white/5"
+          >
+            <div className="text-xs font-medium text-[#f2d98d]">
+              {item.input.name || '缘主'} · {item.oracleSealTag}
+            </div>
+            <div className="text-[11px] text-[#8d8371] mt-0.5">
+              {new Date(item.createdAt).toLocaleString()}
+            </div>
+          </button>
+        ))
+      ) : (
+        <div className="text-xs text-[#8d8371] text-center py-4">暂无单人测算档案</div>
+      )
+    ) : savedSynastryReports.length > 0 ? (
+      savedSynastryReports.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          onClick={() => {
+            openSynastryView(item);
+            setInput({ ...item.personA, mode: 'synastry' });
+            setPersonB({ ...item.personB, mode: 'synastry' });
+            setRelationType(item.relationType);
+            setChatMessages([]);
+            setShowHistoryDrawer(false);
+          }}
+          className="w-full text-left px-3 py-2.5 rounded-xl bg-white/[0.02] hover:bg-[#d4af37]/12 transition cursor-pointer border border-white/5"
+        >
+          <div className="text-xs font-medium text-[#f2d98d]">
+            {item.personA.name || '甲方'} × {item.personB.name || '乙方'} · {item.overallScore}分
+          </div>
+          <div className="text-[11px] text-[#8d8371] mt-0.5">
+            {item.sealTag} · {new Date(item.createdAt).toLocaleString()}
+          </div>
+        </button>
+      ))
+    ) : (
+      <div className="text-xs text-[#8d8371] text-center py-4">暂无双人合盘档案</div>
+    );
+
   return (
     <div className="min-h-screen bg-xuanji-canvas relative overflow-x-hidden">
       {/* Subtle Ambient Rotating Compass */}
@@ -331,7 +459,7 @@ export function App() {
 
           {/* Right Action Controls */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {savedReports.length > 0 && (
+            {(savedReports.length > 0 || savedSynastryReports.length > 0) && (
               <div className="relative">
                 <button
                   type="button"
@@ -339,63 +467,25 @@ export function App() {
                   className="px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-xl border border-[#d4af37]/25 bg-white/[0.03] text-xs text-[#dfd5c3] hover:border-[#d4af37]/50 flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
                   <History className="w-3.5 h-3.5 text-[#d4af37]" />
-                  <span className="hidden sm:inline">命盘档案 ({savedReports.length})</span>
-                  <span className="sm:hidden">{savedReports.length}</span>
+                  <span className="hidden sm:inline">
+                    命盘档案 ({savedReports.length + savedSynastryReports.length})
+                  </span>
+                  <span className="sm:hidden">
+                    {savedReports.length + savedSynastryReports.length}
+                  </span>
                 </button>
 
                 {showHistoryDrawer && (
-                  <>
-                    <div
-                      className="fixed inset-0 z-40 bg-black/60 sm:bg-transparent"
-                      onClick={() => setShowHistoryDrawer(false)}
-                    />
-                    <div className="fixed inset-x-0 bottom-0 sm:inset-auto sm:absolute sm:right-0 sm:mt-2 sm:w-80 rounded-t-2xl sm:rounded-xl gold-border-card-strong p-3 pb-safe space-y-1.5 z-50 max-h-[70vh] overflow-y-auto">
-                      <div className="w-10 h-1 rounded-full bg-[#d4af37]/35 mx-auto mb-2 sm:hidden" />
-                      <div className="px-2 py-1 text-xs text-[#9c927d] flex items-center justify-between">
-                        <span>最近测算档案（{savedReports.length}）</span>
-                        <div className="flex items-center gap-3">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              persistHistory([]);
-                              setShowHistoryDrawer(false);
-                            }}
-                            className="text-rose-300/80 hover:text-rose-300 inline-flex items-center gap-1 cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" /> 清空
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setShowHistoryDrawer(false)}
-                            className="sm:hidden text-[#9c927d] hover:text-[#f2d98d]"
-                            aria-label="关闭档案"
-                          >
-                            <X className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </div>
-                      {savedReports.map((item) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => {
-                            openReportView(item);
-                            setInput(item.input);
-                            setChatMessages([]);
-                            setShowHistoryDrawer(false);
-                          }}
-                          className="w-full text-left px-3 py-2.5 rounded-xl bg-white/[0.02] hover:bg-[#d4af37]/12 transition cursor-pointer border border-white/5"
-                        >
-                          <div className="text-xs font-medium text-[#f2d98d]">
-                            {item.input.name || '缘主'} · {item.oracleSealTag}
-                          </div>
-                          <div className="text-[11px] text-[#8d8371] mt-0.5">
-                            {new Date(item.createdAt).toLocaleString()}
-                          </div>
-                        </button>
-                      ))}
+                  <div
+                    role="dialog"
+                    aria-label="命盘档案"
+                    className="hidden sm:flex sm:flex-col absolute right-0 mt-2 w-80 rounded-xl gold-border-card-strong p-3 z-50 max-h-[70vh]"
+                  >
+                    {historyDrawerHeader}
+                    <div className="mt-2 space-y-2 overflow-y-auto flex-1 pr-0.5">
+                      {historyDrawerList}
                     </div>
-                  </>
+                  </div>
                 )}
               </div>
             )}
@@ -456,6 +546,7 @@ export function App() {
             input={input}
             personB={personB}
             relationType={relationType}
+            savedProfiles={savedReports}
             onChange={setInput}
             onChangePersonB={setPersonB}
             onChangeRelationType={setRelationType}
@@ -463,6 +554,33 @@ export function App() {
           />
         )}
       </main>
+
+      {/* Mobile Bottom Sheet & Desktop Backdrop outside backdrop-blur header */}
+      {showHistoryDrawer && (
+        <>
+          <div
+            className="hidden sm:block fixed inset-0 z-20 bg-transparent"
+            onClick={() => setShowHistoryDrawer(false)}
+          />
+          <div className="sm:hidden fixed inset-0 z-50 flex flex-col justify-end">
+            <div
+              className="absolute inset-0 bg-black/70 backdrop-blur-[2px]"
+              onClick={() => setShowHistoryDrawer(false)}
+            />
+            <div
+              role="dialog"
+              aria-label="命盘档案"
+              className="relative z-10 w-full rounded-t-2xl gold-border-card-strong p-3.5 pb-safe flex flex-col max-h-[78vh] shadow-2xl"
+            >
+              <div className="w-10 h-1 rounded-full bg-[#d4af37]/35 mx-auto mb-2.5 shrink-0" />
+              {historyDrawerHeader}
+              <div className="mt-2.5 space-y-2 overflow-y-auto flex-1 pr-0.5">
+                {historyDrawerList}
+              </div>
+            </div>
+          </div>
+        </>
+      )}
 
       {settingsOpen && (
         <AiSettingsModal

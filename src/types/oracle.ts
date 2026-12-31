@@ -320,6 +320,41 @@ export interface SynastryDimensionSection {
   actionableTips: string[];
 }
 
+export interface MutualTenGodSummary {
+  aToBTenStar: string;
+  bToATenStar: string;
+  aToBNote: string;
+  bToANote: string;
+  ziweiCrossNote: string;
+}
+
+export interface DualElementBalancePoint {
+  element: FiveElement;
+  pctA: number;
+  pctB: number;
+  combinedPct: number;
+}
+
+export interface SynastryAuspiciousDay {
+  solarDate: string;
+  lunarDate: string;
+  weekName: string;
+  ganZhi: string;
+  score: number;
+  tags: string[];
+  reason: string;
+}
+
+export interface SynastryTodaySync {
+  dateText: string;
+  ganZhiDay: string;
+  moodScore: number;
+  tenStarA: string;
+  tenStarB: string;
+  summary: string;
+  bestActionTip: string;
+}
+
 export interface SynastryReport {
   id: string;
   createdAt: string;
@@ -349,6 +384,10 @@ export interface SynastryReport {
     nobleHelpNotes: string[];
     bridgeElement: FiveElement;
   };
+  mutualTenGods: MutualTenGodSummary | null;
+  elementRadarComparison: DualElementBalancePoint[];
+  todaySync: SynastryTodaySync;
+  auspiciousDays: SynastryAuspiciousDay[];
   astroHighlights: {
     crossAspects: Array<{
       label: string;

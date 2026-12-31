@@ -1112,7 +1112,23 @@ const RELATION_LABEL: Record<SynastryRelationType, string> = {
 function buildSynastryEvidencePrompt(
   metrics: ReturnType<typeof computeSynastryMetrics>,
 ): string {
-  const { personA, personB, baziA, baziB, astroA, astroB, baziHighlights, astroHighlights, fengShuiHarmony, subScores, overallScore, dualTimeline } = metrics;
+  const {
+    personA,
+    personB,
+    baziA,
+    baziB,
+    astroA,
+    astroB,
+    baziHighlights,
+    mutualTenGods,
+    todaySync,
+    auspiciousDays,
+    astroHighlights,
+    fengShuiHarmony,
+    subScores,
+    overallScore,
+    dualTimeline,
+  } = metrics;
   const nameA = personA.name || '甲方';
   const nameB = personB.name || '乙方';
   const lines: string[] = [];
@@ -1137,6 +1153,10 @@ function buildSynastryEvidencePrompt(
   lines.push(`- 天干合化：${baziHighlights.stemInteractions.join('；')}`);
   lines.push(`- 地支合冲：${baziHighlights.branchInteractions.join('；')}`);
   lines.push(`- 贵人互助：${baziHighlights.nobleHelpNotes.join('；')}`);
+  if (mutualTenGods) {
+    lines.push(`- 互为十神：${mutualTenGods.aToBNote} ${mutualTenGods.bToANote}`);
+    lines.push(`- 紫微双盘：${mutualTenGods.ziweiCrossNote}`);
+  }
   lines.push(`- 通关五行：${baziHighlights.bridgeElement}（共同幸运色：${fengShuiHarmony.sharedColor}，调和吉位：${fengShuiHarmony.sharedDirection}）`);
 
   lines.push(`\n【双人星盘跨盘相位】`);
@@ -1144,6 +1164,12 @@ function buildSynastryEvidencePrompt(
   if (astroHighlights.crossAspects.length > 0) {
     lines.push(`- 关键相位：${astroHighlights.crossAspects.map((a) => a.label).join('、')}`);
   }
+
+  lines.push(`\n【今日默契与未来30天良辰吉日】`);
+  lines.push(`- 今日（${todaySync.dateText} ${todaySync.ganZhiDay}）：默契度 ${todaySync.moodScore} 分；${todaySync.summary}`);
+  lines.push(
+    `- 精选吉日：${auspiciousDays.map((d) => `${d.solarDate}(${d.lunarDate}/${d.ganZhi}/${d.reason})`).join('；')}`,
+  );
 
   lines.push(`\n【近五年双人流年共振】`);
   lines.push(
@@ -1417,6 +1443,18 @@ export async function askSynastryMaster(
   const nameB = report.personB.name || '乙方';
   const q = question.trim();
   const topYear = report.dualTimeline.find((t) => t.year >= new Date().getFullYear() && t.combinedTag === '双星同辉') ?? report.dualTimeline[2];
+
+  if (q.includes('吉日') || q.includes('约会') || q.includes('签约') || q.includes('见家长') || q.includes('哪天')) {
+    return `【结论：未来 30 天内有 ${report.auspiciousDays.length} 天最适合你们共同推进要事】\n\n以下吉日已按老黄历宜忌、避开双方日支冲克，并优先匹配双方喜用神精筛而出：\n\n${report.auspiciousDays
+      .map((d, i) => `${i + 1}. ${d.solarDate}（${d.lunarDate} · ${d.weekName} · ${d.ganZhi}，契合 ${d.score}分）：${d.reason}；宜 ${d.tags.join('、')}`)
+      .join('\n')}\n\n• 今日提醒：${report.todaySync.summary}`;
+  }
+
+  if (q.includes('十神') || q.includes('紫微') || q.includes('眼中') || q.includes('关系')) {
+    if (report.mutualTenGods) {
+      return `【结论：双方互为十神与紫微主星呈现清晰的互补牵引】\n\n• ${report.mutualTenGods.aToBNote}\n• ${report.mutualTenGods.bToANote}\n• ${report.mutualTenGods.ziweiCrossNote}\n\n把握互相欣赏的十神特质，就能少消耗、多赋能。`;
+    }
+  }
 
   if (q.includes('风水') || q.includes('住') || q.includes('办公') || q.includes('床') || q.includes('方位')) {
     return `【结论：以「${report.fengShuiHarmony.bridgeElement}」居中调和，兼顾各自财位最稳】\n\n${nameA}吉利方位在「${report.fengShuiHarmony.personADirection}」，${nameB}吉利方位在「${report.fengShuiHarmony.personBDirection}」。\n\n• 共同居家：${report.fengShuiHarmony.homeAdvice}\n• 办公协作：${report.fengShuiHarmony.officeAdvice}\n• 开运配色：多使用「${report.fengShuiHarmony.sharedColor}」系软装作为两人气场的桥梁。`;

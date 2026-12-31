@@ -1,12 +1,16 @@
-import { SixtyCycleYear } from 'tyme4ts';
+import { HeavenStem, SixtyCycleYear, SolarDay } from 'tyme4ts';
 import type {
   AstrologyChartData,
   BaziChartData,
+  DualElementBalancePoint,
   DualTimelinePoint,
   FiveElement,
+  MutualTenGodSummary,
   OracleInput,
+  SynastryAuspiciousDay,
   SynastryRelationType,
   SynastryReport,
+  SynastryTodaySync,
 } from '../types/oracle';
 import { calculateAstrologyChart } from './astrologyEngine';
 import { calculateBaziChart } from './baziEngine';
@@ -115,6 +119,213 @@ const WEN_CHANG_MAP: Record<string, string> = {
   壬: '寅',
   癸: '卯',
 };
+
+const MUTUAL_TEN_GOD_ROLE: Record<string, string> = {
+  比肩: '如同并肩战友，三观步调接近，平等独立不爱互相绑架',
+  劫财: '充满互动张力与行动力，既能一起冲锋拼搏也需注意明确边界与财务分明',
+  食神: '带来轻松欢愉、审美共鸣与治愈感，相处起来松弛愉快',
+  伤官: '激发灵感表达与情绪火花，极易被对方的聪明才华吸引，沟通宜多夸少刺',
+  偏财: '自带惊喜感、人脉拓展力与商业变现嗅觉，适合一起开拓副业或丰富生活',
+  正财: '给予踏实安稳的归属感与务实托底，越到柴米油盐阶段越显可贵',
+  七杀: '自带强大气场与决断魄力，既让对方敬重服气，又会在关键时刻推着你蜕变',
+  正官: '代表秩序感、责任担当与公开名分，能让这段关系走向名正言顺的稳固',
+  偏印: '带来精神层面的神秘吸引力与深度洞察，灵魂对话极其投契',
+  正印: '像温暖港湾与长辈般照顾你的感受，安全感与被接纳感极强',
+};
+
+const ASTRO_ELEMENT_TO_FIVE: Record<'火' | '土' | '风' | '水', FiveElement[]> = {
+  火: ['火'],
+  土: ['土'],
+  风: ['木', '金'],
+  水: ['水'],
+};
+
+const ELEMENTS_ORDER: FiveElement[] = ['木', '火', '土', '金', '水'];
+
+function computeElementRadarComparison(
+  baziA: BaziChartData | null,
+  baziB: BaziChartData | null,
+  astroA: AstrologyChartData,
+  astroB: AstrologyChartData,
+): DualElementBalancePoint[] {
+  const getVector = (bazi: BaziChartData | null, astro: AstrologyChartData): Record<FiveElement, number> => {
+    if (bazi) {
+      return Object.fromEntries(bazi.elementStats.map((s) => [s.element, s.percentage])) as Record<
+        FiveElement,
+        number
+      >;
+    }
+    const base: Record<FiveElement, number> = { 木: 16, 火: 16, 土: 16, 金: 16, 水: 16 };
+    for (const el of ASTRO_ELEMENT_TO_FIVE[astro.sunSign.element]) {
+      base[el] += 20;
+    }
+    const sum = Object.values(base).reduce((a, b) => a + b, 0);
+    for (const k of ELEMENTS_ORDER) {
+      base[k] = Math.round((base[k] / sum) * 1000) / 10;
+    }
+    return base;
+  };
+
+  const vecA = getVector(baziA, astroA);
+  const vecB = getVector(baziB, astroB);
+
+  return ELEMENTS_ORDER.map((el) => ({
+    element: el,
+    pctA: vecA[el],
+    pctB: vecB[el],
+    combinedPct: Math.round(((vecA[el] + vecB[el]) / 2) * 10) / 10,
+  }));
+}
+
+function computeMutualTenGods(
+  baziA: BaziChartData | null,
+  baziB: BaziChartData | null,
+  nameA: string,
+  nameB: string,
+): MutualTenGodSummary | null {
+  if (!baziA || !baziB) return null;
+  const stemA = HeavenStem.fromName(baziA.dayMaster.stem);
+  const stemB = HeavenStem.fromName(baziB.dayMaster.stem);
+  const aToBTenStar = stemA.getTenStar(stemB).getName();
+  const bToATenStar = stemB.getTenStar(stemA).getName();
+
+  let ziweiCrossNote = '双方八字四柱构成直接互感脉络。';
+  if (baziA.ziweiSummary && baziB.ziweiSummary) {
+    const starsA = baziA.ziweiSummary.majorStars.join('、') || '空宫借曜';
+    const starsB = baziB.ziweiSummary.majorStars.join('、') || '空宫借曜';
+    ziweiCrossNote = `紫微双盘对照：${nameA}命宫主星【${starsA}】（${baziA.ziweiSummary.fiveElementsClass}），${nameB}命宫主星【${starsB}】（${baziB.ziweiSummary.fiveElementsClass}）；${
+      starsA.match(/七杀|破军|贪狼|太阳|紫微/) && starsB.match(/天机|天同|太阴|天梁|天府/)
+        ? '一刚一柔、一开拓一守成，紫微星系天然互补！'
+        : '双方星系气质相近，遇事容易站在同一阵线。'
+    }`;
+  }
+
+  return {
+    aToBTenStar,
+    bToATenStar,
+    aToBNote: `在${nameA}眼中，${nameB}如同「${aToBTenStar}」：${MUTUAL_TEN_GOD_ROLE[aToBTenStar] ?? '带来独特的人生助力与成长视角'}。`,
+    bToANote: `在${nameB}眼中，${nameA}如同「${bToATenStar}」：${MUTUAL_TEN_GOD_ROLE[bToATenStar] ?? '形成鲜明的情感与现实牵引'}。`,
+    ziweiCrossNote,
+  };
+}
+
+function computeTodaySyncAndAuspiciousDays(
+  baziA: BaziChartData | null,
+  baziB: BaziChartData | null,
+  astroA: AstrologyChartData,
+  astroB: AstrologyChartData,
+  relationType: SynastryRelationType,
+  nameA: string,
+  nameB: string,
+): { todaySync: SynastryTodaySync; auspiciousDays: SynastryAuspiciousDay[] } {
+  const now = new Date();
+  const todaySolar = SolarDay.fromYmd(now.getFullYear(), now.getMonth() + 1, now.getDate());
+  const todayCycle = todaySolar.getSixtyCycleDay().getSixtyCycle();
+  const todayStem = todayCycle.getHeavenStem();
+
+  const tenStarA = baziA
+    ? HeavenStem.fromName(baziA.dayMaster.stem).getTenStar(todayStem).getName()
+    : `${astroA.sunSign.element}象共振`;
+  const tenStarB = baziB
+    ? HeavenStem.fromName(baziB.dayMaster.stem).getTenStar(todayStem).getName()
+    : `${astroB.sunSign.element}象共振`;
+
+  const todayEl = todayStem.getElement().getName() as FiveElement;
+  const favA = baziA?.dayMaster.favorableElements ?? ['木'];
+  const favB = baziB?.dayMaster.favorableElements ?? ['水'];
+  const boostA = favA.includes(todayEl) ? 8 : 2;
+  const boostB = favB.includes(todayEl) ? 8 : 2;
+  const moodScore = clamp(74 + boostA + boostB);
+
+  const todaySync: SynastryTodaySync = {
+    dateText: `${todaySolar.getYear()}年${todaySolar.getMonth()}月${todaySolar.getDay()}日（${todaySolar.getWeek().getName()}）`,
+    ganZhiDay: `${todayCycle.getName()}日`,
+    moodScore,
+    tenStarA,
+    tenStarB,
+    summary: baziA && baziB
+      ? `今日流日「${todayCycle.getName()}（属${todayEl}）」，对${nameA}引动「${tenStarA}」、对${nameB}引动「${tenStarB}」。${
+          boostA > 5 && boostB > 5
+            ? '双方今日同时得流日喜用神生助，默契度极高，极适合安排共进晚餐、重要商议或推进共同决定。'
+            : boostA > 5 || boostB > 5
+              ? `${boostA > boostB ? nameA : nameB}今日状态更为顺遂松弛，适合主动搭台沟通、把节奏带暖。`
+              : '今日宜保持温和留白，避免在疲惫时争论琐碎对错，小聚放松最加分。'
+        }`
+      : `今日天象月亮行经${astroA.currentSkyHighlights.transitMoonSign}，适合双方用轻松无压力的话题增进了解。`,
+    bestActionTip: `今日双人吉利方位朝「${todayStem.getJoyDirection().getName()}（喜神位）」或「${todayStem.getWealthDirection().getName()}（财神位）」散步/会面尤佳。`,
+  };
+
+  // Scan next 30 days for top 5 auspicious dates tailored to BOTH people
+  const targetKeywords =
+    relationType === 'business'
+      ? ['开市', '交易', '立券', '纳财', '会友', '签约', '出行']
+      : relationType === 'love'
+        ? ['嫁娶', '订盟', '纳采', '会友', '出行', '祈福', '沐浴']
+        : ['会友', '祈福', '安床', '移徙', '入宅', '出行', '祭祀'];
+
+  const dayBranchA = baziA?.pillars[2].earthBranch;
+  const dayBranchB = baziB?.pillars[2].earthBranch;
+  const candidates: SynastryAuspiciousDay[] = [];
+
+  for (let offset = 1; offset <= 30; offset++) {
+    const d = todaySolar.next(offset);
+    const sixtyDay = d.getSixtyCycleDay();
+    const cycle = sixtyDay.getSixtyCycle();
+    const dStem = cycle.getHeavenStem();
+    const dBranch = cycle.getEarthBranch();
+    const dStemEl = dStem.getElement().getName() as FiveElement;
+    const dBranchEl = dBranch.getElement().getName() as FiveElement;
+    const dBranchName = dBranch.getName();
+
+    // Skip days that clash either person's Day Branch (Spouse/Inner palace)
+    if (dayBranchA && BRANCH_CLASH_MAP[`${dBranchName}${dayBranchA}`]) continue;
+    if (dayBranchB && BRANCH_CLASH_MAP[`${dBranchName}${dayBranchB}`]) continue;
+
+    const recs = sixtyDay.getRecommends().map((t) => t.getName());
+    const matchedRecs = recs.filter((r) => targetKeywords.some((kw) => r.includes(kw)));
+    const ecliptic = sixtyDay.getTwelveStar().getEcliptic();
+    const isYellowPath = ecliptic.getLuck().getName() === '吉';
+
+    let score = 68 + (isYellowPath ? 8 : 0) + Math.min(10, matchedRecs.length * 4);
+    const reasons: string[] = [];
+
+    if (isYellowPath) reasons.push(`黄道${sixtyDay.getTwelveStar().getName()}日`);
+    if (favA.includes(dStemEl) || favA.includes(dBranchEl)) {
+      score += 6;
+      reasons.push(`旺${nameA}喜用`);
+    }
+    if (favB.includes(dStemEl) || favB.includes(dBranchEl)) {
+      score += 6;
+      reasons.push(`旺${nameB}喜用`);
+    }
+    if (dayBranchA && BRANCH_COMBINE_MAP[`${dBranchName}${dayBranchA}`]) {
+      score += 6;
+      reasons.push(`合${nameA}日支`);
+    }
+    if (dayBranchB && BRANCH_COMBINE_MAP[`${dBranchName}${dayBranchB}`]) {
+      score += 6;
+      reasons.push(`合${nameB}日支`);
+    }
+
+    const lunar = d.getLunarDay();
+    candidates.push({
+      solarDate: `${d.getYear()}-${String(d.getMonth()).padStart(2, '0')}-${String(d.getDay()).padStart(2, '0')}`,
+      lunarDate: `${lunar.getLunarMonth().getName()}${lunar.getName()}`,
+      weekName: d.getWeek().getName(),
+      ganZhi: `${cycle.getName()}日`,
+      score: Math.min(98, score),
+      tags: (matchedRecs.length > 0 ? matchedRecs : recs).slice(0, 3),
+      reason: reasons.length > 0 ? reasons.join(' · ') : '诸事平稳无冲克，宜同心同行',
+    });
+  }
+
+  const auspiciousDays = candidates
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 5)
+    .sort((a, b) => a.solarDate.localeCompare(b.solarDate));
+
+  return { todaySync, auspiciousDays };
+}
 
 function clamp(n: number, min = 52, max = 97): number {
   return Math.max(min, Math.min(max, Math.round(n)));
@@ -401,6 +612,18 @@ export function computeSynastryMetrics(
     });
   }
 
+  const mutualTenGods = computeMutualTenGods(baziA, baziB, nameA, nameB);
+  const elementRadarComparison = computeElementRadarComparison(baziA, baziB, astroA, astroB);
+  const { todaySync, auspiciousDays } = computeTodaySyncAndAuspiciousDays(
+    baziA,
+    baziB,
+    astroA,
+    astroB,
+    relationType,
+    nameA,
+    nameB,
+  );
+
   return {
     relationType,
     personA,
@@ -433,6 +656,10 @@ export function computeSynastryMetrics(
           : ['双方互助主要靠后天沟通与明确分工，彼此坦诚最旺关系。'],
       bridgeElement,
     },
+    mutualTenGods,
+    elementRadarComparison,
+    todaySync,
+    auspiciousDays,
     astroHighlights: {
       crossAspects,
       elementSyncNote,

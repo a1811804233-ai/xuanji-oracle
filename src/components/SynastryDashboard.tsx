@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   ArrowLeftRight,
+  CalendarHeart,
   ChevronDown,
   ChevronUp,
   Compass,
@@ -13,11 +14,13 @@ import {
   RotateCcw,
   Send,
   Sparkles,
+  Sun,
   Users,
   Wand2,
 } from 'lucide-react';
 import type { AiSettings, ChatMessage, SynastryRelationType, SynastryReport } from '../types/oracle';
 import { SynastryLineChart } from './SynastryLineChart';
+import { SynastryRadarChart } from './SynastryRadarChart';
 
 interface Props {
   report: SynastryReport;
@@ -41,8 +44,8 @@ const RELATION_NAME: Record<SynastryRelationType, string> = {
 const QUICK_SYNASTRY_QUESTIONS = [
   '我们适合今年或明年结婚 / 深度绑定吗？',
   '两个人一起住或共同办公，风水怎么布置最旺财？',
-  '日常相处或合作分工，最容易踩的坑是什么？',
-  '如果一起创业或合伙做事，谁更适合拍板？',
+  '选哪天约会、见家长或签约合作最吉利？',
+  '我们互为十神与日常相处，最需要注意什么？',
 ];
 
 export const SynastryDashboard: React.FC<Props> = ({
@@ -312,6 +315,41 @@ export const SynastryDashboard: React.FC<Props> = ({
           </div>
         </div>
 
+        {/* Dual Overlaid Five Elements Radar */}
+        <div className="rounded-xl border border-[#d4af37]/20 bg-black/30 p-4">
+          <SynastryRadarChart points={report.elementRadarComparison} nameA={nameA} nameB={nameB} />
+        </div>
+
+        {/* Mutual Ten-Gods & Ziwei Cross-Check */}
+        {report.mutualTenGods && (
+          <div className="rounded-xl border border-[#d4af37]/25 bg-gradient-to-br from-[#181622] to-[#101017] p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-sm font-seal font-semibold text-[#f2d98d]">
+                互为十神心性矩阵 & 紫微双盘照应
+              </div>
+              <div className="flex flex-wrap gap-2 text-xs">
+                <span className="px-2.5 py-0.5 rounded-full bg-[#d4af37]/15 border border-[#d4af37]/30 text-[#f8e6b0]">
+                  {nameA}看{nameB}：{report.mutualTenGods.aToBTenStar}
+                </span>
+                <span className="px-2.5 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-200">
+                  {nameB}看{nameA}：{report.mutualTenGods.bToATenStar}
+                </span>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-[#ddd2be] leading-relaxed">
+              <div className="rounded-lg bg-black/35 border border-white/5 p-3">
+                • {report.mutualTenGods.aToBNote}
+              </div>
+              <div className="rounded-lg bg-black/35 border border-white/5 p-3">
+                • {report.mutualTenGods.bToANote}
+              </div>
+            </div>
+            <div className="text-xs text-[#c7b999] bg-black/30 rounded-lg px-3 py-2 border border-[#d4af37]/15">
+              ✦ {report.mutualTenGods.ziweiCrossNote}
+            </div>
+          </div>
+        )}
+
         {/* Highlights Badges */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
           <div className="rounded-xl border border-[#d4af37]/18 bg-black/30 p-3.5 space-y-1.5 text-xs">
@@ -392,6 +430,83 @@ export const SynastryDashboard: React.FC<Props> = ({
             <div className="font-semibold text-[#f2d98d]">合作 / 书房工位建议</div>
             <p className="text-[#d8cebb] leading-relaxed">{report.fengShuiHarmony.officeAdvice}</p>
           </div>
+        </div>
+      </section>
+
+      {/* 3.5 Today's Interaction Temperature & Next 30-Day Auspicious Days */}
+      <section className="gold-border-card rounded-2xl p-4 sm:p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 className="text-lg sm:text-xl font-seal font-bold text-[#f2d98d] flex items-center gap-2">
+              <CalendarHeart className="w-5 h-5 text-[#d4af37]" />
+              今日互动温度 & 未来 30 天双人良辰吉日
+            </h3>
+            <p className="text-xs text-[#9c927d] mt-0.5">
+              依据今日干支十神感应与老黄历精筛，避开双方日支冲克日
+            </p>
+          </div>
+        </div>
+
+        {/* Today's Sync Card */}
+        <div className="rounded-xl border border-[#d4af37]/25 bg-black/35 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-semibold text-[#f8e6b0] flex items-center gap-1">
+                <Sun className="w-3.5 h-3.5 text-[#d4af37]" />
+                {report.todaySync.dateText} · {report.todaySync.ganZhiDay}
+              </span>
+              <span className="px-2 py-0.5 rounded bg-white/5 text-[#d4c08f]">
+                {nameA}引动「{report.todaySync.tenStarA}」
+              </span>
+              <span className="px-2 py-0.5 rounded bg-white/5 text-[#e69a94]">
+                {nameB}引动「{report.todaySync.tenStarB}」
+              </span>
+            </div>
+            <p className="text-xs sm:text-sm text-[#dfd5c3] leading-relaxed">{report.todaySync.summary}</p>
+            <p className="text-xs text-[#bfa365]">✦ {report.todaySync.bestActionTip}</p>
+          </div>
+
+          <div className="shrink-0 w-20 h-20 rounded-full border-2 border-[#d4af37]/60 bg-[#d4af37]/10 flex flex-col items-center justify-center self-center sm:self-auto">
+            <span className="text-2xl font-seal font-bold gold-text-gradient tabular-nums">
+              {report.todaySync.moodScore}
+            </span>
+            <span className="text-[10px] text-[#b5aa95]">今日默契</span>
+          </div>
+        </div>
+
+        {/* Top 5 Auspicious Dates */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+          {report.auspiciousDays.map((day) => (
+            <div
+              key={day.solarDate}
+              className="rounded-xl border border-[#d4af37]/22 bg-black/35 p-3 space-y-1.5 flex flex-col justify-between"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-1">
+                  <span className="font-seal font-semibold text-sm text-[#f8e6b0] tabular-nums">
+                    {day.solarDate.slice(5)}
+                  </span>
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#d4af37]/18 text-[#f2d98d] tabular-nums">
+                    {day.score}分
+                  </span>
+                </div>
+                <div className="text-[11px] text-[#9c927d] mt-0.5">
+                  {day.lunarDate} · {day.weekName} · {day.ganZhi}
+                </div>
+                <div className="text-xs text-[#dfd5c3] mt-1.5 leading-snug">{day.reason}</div>
+              </div>
+              <div className="flex flex-wrap gap-1 pt-1">
+                {day.tags.map((t) => (
+                  <span
+                    key={t}
+                    className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/12 border border-emerald-500/25 text-emerald-300"
+                  >
+                    宜{t}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
       </section>
 
